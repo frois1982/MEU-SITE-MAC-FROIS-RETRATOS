@@ -4,6 +4,14 @@ Como usar: copie o bloco "Modelo" no fim, preencha com a data e acrescente acima
 
 ---
 
+## 16/11/2026 (conferência sem login pessoal: pws=0, Florianópolis; 7 dias depois da família reescrita e 6 depois da página Sobre)
+Buscas (posição orgânica, sem patrocinados): fotógrafo corporativo florianópolis 9º (`/fotografo-corporativo-florianopolis`; era 5º em 09/11, 10º em 03/11) | fotógrafo profissional florianópolis 8º (home; era 7º, 27º em 03/11) | fotógrafo de família florianópolis fora do texto da 1ª página (só em Imagens; era ~17º) | ensaio de família florianópolis sem página do site no texto da 1ª página (só Imagens, "Quanto custa um ensaio de família"). "mac frois": site em 1º, com `/contato` e `/sobre` como sitelinks.
+Maps (pacote local, sem patrocinados): corporativo 2º (Gabi Gauzi à frente; era 4º) | profissional 3º (Zanetta e Gabi à frente; igual) | ensaio de família 3º (Gabriela Souza e Zanetta à frente).
+Meu Negócio: 93 avaliações, nota 5,0 (sem novas desde 03/11, 13 dias). Interações: jun ~62, jul ~70, ago ~28, set ~52, out ~78 (melhor mês), nov parcial ~12 em 16 dias. 191 pessoas viram o perfil na pesquisa no mês passado.
+Search Console (28 dias vs 28 anteriores): 35 cliques (28) | 1,07 mil impressões (485) | CTR 3,3% (5,8%) | posição média 11,4 (8,0). Páginas: home 22 cliques/226 imp., corporativo 8/100 (3/55), blog "o que vestir no ensaio de família" 2/66 (era 0), médicos 1/51, blog "quando trocar a foto de perfil" 1/50, casal 1/34; blog advogados/OAB 0/119, `/blog` 0/94. Consultas: "fotografia profissional" 45 imp., "personal branding" 33, "fotografia corporativa" 12, "selfbranding" 9, "fotografo corporativo" 4 imp./1 clique.
+Indexação: 50 indexadas (eram 47), 1 "rastreada, mas não indexada" (a mesma de antes), sitemap lido em 14/11 com 48 URLs. `/sobre` indexada e com "Página de perfil" válida (pedido feito em 10/11). Blog: 31 artigos; novo em 13/11 ("quanto tempo leva para ter fotos profissionais de qualidade").
+Leitura: impressões dobraram, cliques subiram pouco e a CTR caiu (aparecemos mais, mas em posições médias). Corporativo oscilou para baixo no orgânico, mas o Maps melhorou. Família ainda não tem página no texto da 1ª página.
+
 ## 09/11/2026 (conferência sem login pessoal: pws=0 no Google, mapa centrado no estúdio; 6 dias depois da home nova)
 Buscas (posição orgânica): fotógrafo corporativo florianópolis 5º (`/fotografo-corporativo-florianopolis`; era ~10º em 03/11) | fotógrafo profissional florianópolis 7º (home; era ~27º, salto grande) | fotógrafo de família florianópolis ~17º (`/ensaio-de-familia-florianopolis`, 2ª página; era ~11º, oscilou para baixo).
 Maps (do ponto do estúdio, sem patrocinados): profissional 3º | família 3º (Denise & Lenine é patrocinado) | corporativo 4º (Fabio Aranda entrou à frente; era 3º). Gabriela Souza e Zanetta seguem na frente.
