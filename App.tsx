@@ -11,7 +11,6 @@ const Products = lazy(() => import('./pages/ServicesAndProducts').then((m) => ({
 const Blog = lazy(() => import('./pages/Blog').then((m) => ({ default: m.Blog })));
 const BlogPost = lazy(() => import('./pages/BlogPost'));
 const Contact = lazy(() => import('./pages/Contact').then((m) => ({ default: m.Contact })));
-const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
 const CorporatePhotographer = lazy(() => import('./pages/CorporatePhotographer').then((m) => ({ default: m.CorporatePhotographer })));
 const FamilyPhotographer = lazy(() => import('./pages/FamilyPhotographer').then((m) => ({ default: m.FamilyPhotographer })));
 const About = lazy(() => import('./pages/About').then((m) => ({ default: m.About })));
@@ -45,7 +44,6 @@ const App: React.FC = () => {
             <Route path="/ensaio-de-familia-florianopolis" element={<FamilyPhotographer />} />
             <Route path="/jornada" element={<Navigate to="/" replace />} />
             <Route path="/contato" element={<Contact />} />
-            <Route path="/admin" element={<Admin />} />
             {/* qualquer outro endereço: páginas de destino (casal, praias, advogados, médicos...) */}
             <Route path="*" element={<LandingRota />} />
           </Routes>
