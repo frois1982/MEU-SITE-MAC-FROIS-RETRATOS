@@ -278,7 +278,8 @@ export default async function handler(req: any, res: any) {
       headers: { "Content-Type": "application/json", "api-key": apiKey },
       body: JSON.stringify({
         email: emailLimpo,
-        attributes: { FIRSTNAME: nomeLimpo },
+        // A conta do Brevo guarda o nome em NOME. Sem nome, não envia nada (para não apagar um nome já salvo).
+        attributes: nomeLimpo ? { NOME: nomeLimpo } : {},
         listIds,
         updateEnabled: true,
       }),

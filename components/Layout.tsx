@@ -111,6 +111,7 @@ const Navbar: React.FC = () => {
 };
 
 const Footer: React.FC = () => {
+  const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'success'>('idle');
 
@@ -123,11 +124,12 @@ const Footer: React.FC = () => {
       const response = await fetch('/api/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, nome: '' })
+        body: JSON.stringify({ email, nome: nome.trim() })
       });
 
       if (response.ok) {
         setStatus('success');
+        setNome('');
         setEmail('');
         setTimeout(() => setStatus('idle'), 5000);
       }
@@ -202,14 +204,23 @@ const Footer: React.FC = () => {
           <div>
             <h4 className="text-white font-serif text-lg mb-6 tracking-widest">NEWSLETTER</h4>
             <p className="text-zinc-500 mb-4 text-xs tracking-widest uppercase">CONTEÚDO EXCLUSIVO SOBRE IMAGEM.</p>
-            <form onSubmit={handleNewsletter} className="flex">
+            <form onSubmit={handleNewsletter} className="flex flex-wrap">
+              <input
+                type="text"
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                placeholder="SEU NOME"
+                aria-label="Seu nome"
+                autoComplete="given-name"
+                className="basis-full mb-2 bg-zinc-900 border border-zinc-800 px-4 py-3 text-white focus:outline-none focus:border-gold-600 rounded-sm text-xs font-light tracking-widest"
+              />
               <input 
                 type="email" 
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="SEU MELHOR E-MAIL" 
-                className="bg-zinc-900 border border-zinc-800 px-4 py-3 text-white focus:outline-none focus:border-gold-600 w-full rounded-l-sm text-xs font-light tracking-widest" 
+                className="bg-zinc-900 border border-zinc-800 px-4 py-3 text-white focus:outline-none focus:border-gold-600 flex-1 min-w-0 rounded-l-sm text-xs font-light tracking-widest" 
               />
               <button 
                 type="submit"
