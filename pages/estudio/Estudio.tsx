@@ -98,7 +98,7 @@ const Lista: React.FC = () => {
             <Link key={g.id} to={`/estudio/${g.id}`} className="flex flex-wrap items-center gap-x-6 gap-y-2 p-5 hover:bg-zinc-950">
               <div className="min-w-0 flex-1"><p className="text-white">{g.cliente_nome}</p><p className="text-xs text-zinc-500 truncate">{g.titulo}</p></div>
               <span className="text-xs text-zinc-400">{g.fotos?.[0]?.count ?? 0} fotos · {g.selecoes?.[0]?.count ?? 0}/{g.fotos_contratadas} escolhidas</span>
-              {aguardando && <span className="text-[10px] uppercase tracking-[0.15em] text-amber-300">Pix a confirmar</span>}
+              {aguardando && <span className="text-[10px] uppercase tracking-[0.15em] text-amber-300">Pagamento pendente</span>}
               {pagos > 0 && <span className="text-xs text-emerald-300">{brl(pagos)} recebido</span>}
               <Selo s={g.status} />
             </Link>
@@ -263,10 +263,14 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
                   <p className="text-xs text-zinc-500 mt-1">{(p.itens || []).filter((i: any) => i.valor > 0).map((i: any) => i.nome).join(' · ') || 'Sem custo extra'}</p>
                 </div>
                 {p.status === 'pago'
-                  ? <><span className="text-xs text-emerald-300">Pago {p.pago_em ? new Date(p.pago_em).toLocaleString('pt-BR') : ''}</span>
-                     {p.forma === 'pix' && <button className="text-[10px] uppercase tracking-[0.15em] text-zinc-500 hover:text-white" onClick={async () => { await api('pedido_pago', { pedido_id: p.id, pago: false }); carregar(); }}>desfazer</button>}</>
-                  : <><span className="text-xs text-amber-300">Aguardando Pix: confira na Cora o código {p.codigo}</span>
-                     <button className={botao} onClick={async () => { await api('pedido_pago', { pedido_id: p.id, pago: true }); carregar(); }}><Check size={14} /> Pix recebido</button></>}
+                  ? <><span className="text-xs text-emerald-300">{p.forma === 'cartao' && p.asaas_id ? `Pago no cartão em ${p.cartao_parcelas}× (cliente pagou ${brl(Number(p.cobranca_total))}) ` : p.asaas_id ? 'Pago por Pix no Asaas ' : 'Pago '}{p.pago_em ? new Date(p.pago_em).toLocaleString('pt-BR') : ''}</span>
+                     {p.forma === 'pix' && !p.asaas_id && <button className="text-[10px] uppercase tracking-[0.15em] text-zinc-500 hover:text-white" onClick={async () => { await api('pedido_pago', { pedido_id: p.id, pago: false }); carregar(); }}>desfazer</button>}</>
+                  : <><span className="text-xs text-amber-300">{!p.asaas_id ? 'Cliente ainda não gerou o pagamento' : p.forma === 'cartao' ? `Cartão em ${p.cartao_parcelas}× ainda não aprovado` : 'Pix no Asaas ainda não pago'}</span>
+                     {p.asaas_id && <button className={botao} onClick={async () => {
+                       try { const r = await api('conferir_pagamento', { pedido_id: p.id }); if (!r.pago) alert('O Asaas ainda não aprovou este pagamento.'); carregar(); }
+                       catch (e: any) { alert(e.message); }
+                     }}>Conferir no Asaas</button>}
+                     <button className={botao} onClick={async () => { await api('pedido_pago', { pedido_id: p.id, pago: true }); carregar(); }}><Check size={14} /> Recebi por fora</button></>}
               </div>
             ))}
           </div>

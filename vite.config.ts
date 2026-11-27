@@ -1,4 +1,6 @@
 import path from 'path';
+import fs from 'node:fs';
+import { parseEnv } from 'node:util';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -47,6 +49,11 @@ export default defineConfig(({ mode }) => {
   const g = globalThis as any;
   for (const k of g.__chavesEnvLocal ?? []) delete process.env[k];
   const vars = loadEnv(mode, process.cwd(), '');
+  // A chave do Asaas tem "$" no meio, e o loadEnv trocaria esses trechos por variáveis (a chave chegaria quebrada).
+  // Por isso ela é lida direto do arquivo, sem substituição.
+  const arquivoEnv = path.resolve(process.cwd(), '.env.local');
+  const chaveAsaas = fs.existsSync(arquivoEnv) ? parseEnv(fs.readFileSync(arquivoEnv, 'utf8')).ASAAS_API_KEY : undefined;
+  if (chaveAsaas !== undefined) vars.ASAAS_API_KEY = chaveAsaas;
   const doArquivo = Object.keys(vars).filter((k) => !(k in process.env));
   Object.assign(process.env, vars);
   g.__chavesEnvLocal = doArquivo;

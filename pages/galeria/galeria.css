@@ -59,8 +59,15 @@
 .mini-grade { display: grid; gap: 14px; transform-style: preserve-3d; }
 .mini { aspect-ratio: 1; position: relative; transform-style: preserve-3d; }
 @keyframes mini-surge { from { opacity: 0; } }
-.mini-face { position: absolute; inset: 0; background-size: cover; background-position: center 25%; border: 8px solid #111; outline: 10px solid #f4f1ea; outline-offset: -18px; box-shadow: 0 16px 30px rgba(0,0,0,.5); }
-.mini-verso { transform: rotateY(180deg); outline: none; border-color: #1c1c1c; background: #b08a5e; display: grid; place-items: center; }
+.mini-face { transform: translateZ(8px); position: absolute; inset: 0; background-size: cover; background-position: center 25%; border: 8px solid #111; outline: 10px solid #f4f1ea; outline-offset: -18px; box-shadow: 0 16px 30px rgba(0,0,0,.5); }
+.mini-lado { position: absolute; }
+.mini-lado-dir, .mini-lado-esq { top: 0; height: 100%; width: 16px; margin-left: -8px; transform: rotateY(90deg); }
+.mini-lado-topo, .mini-lado-baixo { left: 0; width: 100%; height: 16px; margin-top: -8px; transform: rotateX(90deg); }
+.mini-lado-dir { left: 100%; background: linear-gradient(to right, #2e2e2e, #141414); }
+.mini-lado-esq { left: 0; background: linear-gradient(to right, #1c1c1c, #333); }
+.mini-lado-topo { top: 0; background: linear-gradient(#262626, #4a4a4a); }
+.mini-lado-baixo { top: 100%; background: linear-gradient(#161616, #060606); }
+.mini-verso { transform: rotateY(180deg) translateZ(8px); outline: none; border-color: #1c1c1c; background: #b08a5e; display: grid; place-items: center; }
 .mini-verso span { font-size: 7px; letter-spacing: .3em; color: #5b4127; background: #f2ecdf; padding: 4px 6px; }
 
 .face-oculta { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
@@ -113,7 +120,17 @@
 }
 .queimado-linha { width: 38%; height: 1.5px; background: #24120a; box-shadow: 0 1px 0 rgba(255,205,160,.2), 0 0 4px rgba(20,8,2,.6); }
 .album-base { position: absolute; inset: 0; display: flex; }
-.album-base > div:last-child { box-shadow: 0 30px 60px rgba(0,0,0,.6); }
+/* Espessura do álbum: capas de couro nas pontas e, no meio, as páginas empilhadas */
+.album-bloco { position: absolute; top: 0; width: 50%; height: 100%; transform-style: preserve-3d; pointer-events: none; }
+.album-corpo { position: absolute; transition: transform 1.1s cubic-bezier(.45,.1,.2,1), width 1.1s cubic-bezier(.45,.1,.2,1), height 1.1s cubic-bezier(.45,.1,.2,1), margin 1.1s cubic-bezier(.45,.1,.2,1); }
+.album-contracapa { box-shadow: 0 30px 60px rgba(0,0,0,.55); }
+.album-borda-v { background:
+  linear-gradient(to right, #4a2c18 0 4px, transparent 4px calc(100% - 4px), #4a2c18 calc(100% - 4px)),
+  repeating-linear-gradient(to right, #f3eee4 0 2px, #bdb4a4 2px 3px); }
+.album-borda-h { background:
+  linear-gradient(to bottom, #4a2c18 0 4px, transparent 4px calc(100% - 4px), #4a2c18 calc(100% - 4px)),
+  repeating-linear-gradient(to bottom, #ece6da 0 2px, #b3aa9a 2px 3px); }
+.couro-lombada { background: linear-gradient(to right, #2f1b0e, #6b4226 45%, #7a4d2d 55%, #2f1b0e); box-shadow: inset 0 10px 12px -8px rgba(0,0,0,.6), inset 0 -10px 12px -8px rgba(0,0,0,.6); }
 
 .cartao-prod { border: 1px solid #262626; transition: border-color .4s, background .4s; }
 .cartao-prod.ativo { border-color: var(--ouro); background: rgba(212,165,74,.06); }

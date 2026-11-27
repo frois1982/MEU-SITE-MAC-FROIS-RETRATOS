@@ -4,6 +4,7 @@ import {
   hashSenha, iguaisSeguro, erro,
 } from '../servidor/base.js';
 import { enviarEmailGaleria, emailConfigurado } from '../servidor/email.js';
+import { sincronizarCobranca, descartarCobranca } from '../servidor/pagamentos.js';
 import { randomBytes } from 'node:crypto';
 
 export const config = { runtime: 'nodejs' };
@@ -187,12 +188,32 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ ok: true });
   }
 
+  // Pergunta ao Asaas se já foi pago (além do aviso automático).
+  if (acao === 'conferir_pagamento') {
+    const { data: p } = await banco.from('pedidos').select('*').eq('id', String(corpo.pedido_id || '')).single();
+    if (!p) return erro(res, 404, 'Pedido não encontrado.');
+    try { return res.status(200).json({ pago: await sincronizarCobranca(p) }); }
+    catch (e: any) { return erro(res, 502, e.message); }
+  }
+
   if (acao === 'pedido_pago') {
     const pago = !!corpo.pago;
+    if (pago) {
+      // Recebido por fora: uma cobrança em aberto no Asaas precisa ser cancelada para o cliente não pagar duas vezes.
+      const { data: p } = await banco.from('pedidos').select('*').eq('id', String(corpo.pedido_id || '')).single();
+      if (!p) return erro(res, 404, 'Pedido não encontrado.');
+      try {
+        if (p.status === 'aguardando_pagamento' && !(await descartarCobranca(p))) return erro(res, 409, 'Este pedido já foi pago pelo Asaas.');
+      } catch (e: any) { return erro(res, 502, e.message); }
+    }
     const { error } = await banco.from('pedidos')
       .update({ status: pago ? 'pago' : 'aguardando_pagamento', pago_em: pago ? new Date().toISOString() : null })
       .eq('id', String(corpo.pedido_id || ''));
     if (error) return erro(res, 500, error.message);
+    if (pago) {
+      const { data: p } = await banco.from('pedidos').select('galeria_id').eq('id', String(corpo.pedido_id || '')).single();
+      if (p) await banco.from('galerias').update({ status: 'selecao_finalizada' }).eq('id', p.galeria_id).eq('status', 'enviada');
+    }
     return res.status(200).json({ ok: true });
   }
 

@@ -1,7 +1,10 @@
 // API da galeria do CLIENTE: carregar fotos, escolher, montar o pedido (preços calculados aqui) e concluir.
 import { db, linkLeitura, chaveFoto, criarSessao, lerSessao, cookie, conferirSenha, erro } from '../servidor/base.js';
 import { calcularPedido } from '../servidor/precos.js';
-import { codigoPedido } from '../lib/pix.js';
+import { codigoPedido } from '../lib/pedido.js';
+import { opcoesCartao, documentoValido } from '../lib/cartao.js';
+import { asaasConfigurado, taxasCartao, criarCobranca, cancelarCobranca, qrPix } from '../servidor/asaas.js';
+import { sincronizarCobranca, descartarCobranca } from '../servidor/pagamentos.js';
 
 export const config = { runtime: 'nodejs' };
 
@@ -105,12 +108,28 @@ export default async function handler(req: any, res: any) {
   }
 
   if (req.method !== 'POST') return erro(res, 405, 'Use POST.');
+
+  const pedidoAberto = async () =>
+    (await banco.from('pedidos').select('*').eq('galeria_id', g.id).eq('status', 'aguardando_pagamento').maybeSingle()).data;
+  const JA_PAGO = 'O pagamento já foi aprovado. Atualize a página.';
+
+  // A tela pergunta "já foi pago?" (vem antes do bloqueio: depois de pago a seleção fica fechada).
+  if (acao === 'cobranca_status') {
+    const { data: p } = await banco.from('pedidos').select('*').eq('galeria_id', g.id).eq('codigo', String(corpo.codigo || '')).single();
+    if (!p) return erro(res, 404, 'Pedido não encontrado.');
+    try { return res.status(200).json({ pago: await sincronizarCobranca(p) }); }
+    catch (e: any) { console.error('[cobranca_status]', e.message); return erro(res, 502, 'Não consegui consultar o pagamento agora.'); }
+  }
+
   if (bloqueada) return erro(res, 409, 'Sua seleção já foi enviada. Fale com o Mac para alterar.');
 
   if (acao === 'selecionar') {
     const fotoId = String(corpo.foto_id || '');
     const { data: f } = await banco.from('fotos').select('id').eq('id', fotoId).eq('galeria_id', g.id).single();
     if (!f) return erro(res, 404, 'Foto não encontrada.');
+    // Mudou a seleção: uma cobrança em aberto ficaria com o valor antigo.
+    const emAberto = await pedidoAberto();
+    if (emAberto && !(await descartarCobranca(emAberto))) return erro(res, 409, JA_PAGO);
     const r = corpo.marcada
       ? await banco.from('selecoes').upsert({ galeria_id: g.id, foto_id: fotoId }, { onConflict: 'galeria_id,foto_id', ignoreDuplicates: true })
       : await banco.from('selecoes').delete().eq('galeria_id', g.id).eq('foto_id', fotoId);
@@ -123,6 +142,20 @@ export default async function handler(req: any, res: any) {
     const selecionadas = count || 0;
     if (selecionadas < g.fotos_contratadas) return erro(res, 400, `Escolha pelo menos ${g.fotos_contratadas} fotos.`);
     const { itens, total } = calcularPedido(selecionadas, g.fotos_contratadas, g.faixas, corpo.carrinho || {});
+    const responder = async (p: any) => {
+      let cartao = null;
+      if (asaasConfigurado() && Number(p.total) > 0) {
+        // Se a consulta das taxas falhar, o Pix continua disponível.
+        try { cartao = opcoesCartao(Number(p.total), await taxasCartao()); }
+        catch (e: any) { console.error('[cartao]', e.message); }
+      }
+      // asaas: false = chave não configurada; a tela pede para o cliente falar com o Mac.
+      return res.status(200).json({ codigo: p.codigo, itens: p.itens, total: p.total, cartao, asaas: asaasConfigurado() });
+    };
+    // Itens diferentes: a cobrança anterior deixa de valer.
+    const anterior = await pedidoAberto();
+    const resumo = (lista: any[]) => lista.map((i) => `${i.nome}|${i.detalhe}|${Number(i.valor)}`).join(';');
+    if (anterior && resumo(anterior.itens) !== resumo(itens) && !(await descartarCobranca(anterior))) return erro(res, 409, JA_PAGO);
     // No máximo UM pedido em aberto por galeria (o banco garante com um índice único).
     // Se já existe, ele é atualizado (o cliente voltou e mudou algo) e mantém o mesmo código.
     const atualizarAberto = async () => {
@@ -137,7 +170,7 @@ export default async function handler(req: any, res: any) {
       return data;
     };
     const existente = await atualizarAberto();
-    if (existente) return res.status(200).json(existente);
+    if (existente) return responder(existente);
     const { data: p, error } = await banco.from('pedidos').insert({
       galeria_id: g.id, codigo: codigoPedido(g.cliente_nome), itens, total,
       forma: total > 0 ? 'pix' : 'sem_custo', status: total > 0 ? 'aguardando_pagamento' : 'pago',
@@ -146,15 +179,59 @@ export default async function handler(req: any, res: any) {
     if (error?.code === '23505') {
       // Duas chamadas ao mesmo tempo: a outra criou primeiro. Usa a dela.
       const outro = await atualizarAberto();
-      if (outro) return res.status(200).json(outro);
+      if (outro) return responder(outro);
     }
     if (error) return erro(res, 500, error.message);
-    return res.status(200).json(p);
+    return responder(p);
+  }
+
+  // Cria a cobrança no Asaas: devolve o QR Code (Pix) ou o endereço da página segura (cartão).
+  if (acao === 'cobrar') {
+    if (!asaasConfigurado()) return erro(res, 503, 'Pagamento indisponível no momento. Fale com o Mac.');
+    const forma = corpo.forma === 'cartao' ? 'cartao' : 'pix';
+    const nome = String(corpo.nome || '').trim().slice(0, 100);
+    const documento = String(corpo.documento || '').replace(/\D/g, '');
+    const parcelas = forma === 'pix' ? 1 : Number(corpo.parcelas);
+    if (nome.length < 5 || !nome.includes(' ')) return erro(res, 400, 'Informe o nome completo.');
+    if (!documentoValido(documento)) return erro(res, 400, 'CPF ou CNPJ inválido.');
+    const p = await pedidoAberto();
+    if (!p || p.codigo !== String(corpo.codigo || '')) return erro(res, 404, 'Pedido não encontrado.');
+    try {
+      // O valor vem sempre do pedido guardado no servidor e das taxas da conta.
+      // No Pix o cliente paga o valor do pedido, sem acréscimo.
+      const opcao = forma === 'pix'
+        ? { parcelas: 1, parcela: Number(p.total), total: Number(p.total) }
+        : opcoesCartao(Number(p.total), await taxasCartao()).find((o) => o.parcelas === parcelas);
+      if (!opcao) return erro(res, 400, 'Número de parcelas indisponível.');
+      // Sempre uma cobrança nova: assim o nome e o CPF digitados agora são os que valem.
+      if (!(await descartarCobranca(p))) return erro(res, 409, JA_PAGO);
+      const c = await criarCobranca({
+        forma, nome, documento, parcelas, total: opcao.total, referencia: p.id, descricao: `${g.titulo} · pedido ${p.codigo}`,
+      });
+      // "is null": se outra chamada criou uma cobrança ao mesmo tempo, esta é cancelada.
+      const { data: salvo, error } = await banco.from('pedidos').update({
+        forma, asaas_id: c.id, asaas_parcelamento_id: c.parcelamento, cobranca_url: c.url,
+        cartao_parcelas: forma === 'cartao' ? parcelas : null, cobranca_total: opcao.total,
+      }).eq('id', p.id).is('asaas_id', null).select('id').maybeSingle();
+      if (error || !salvo) {
+        await cancelarCobranca({ asaas_id: c.id, asaas_parcelamento_id: c.parcelamento });
+        if (error) console.error('[cartao]', error.message);
+        return erro(res, 409, 'Não foi possível preparar o pagamento. Tente de novo.');
+      }
+      // Falha no QR é problema da conta (ex.: sem chave Pix no Asaas): o motivo fica no log, não vai para o cliente.
+      const pix = forma === 'pix' ? await qrPix(c.id).catch((e) => { throw Object.assign(e, { status: 502 }); }) : null;
+      return res.status(200).json({ url: c.url, pix, ...opcao });
+    } catch (e: any) {
+      console.error('[cobrar]', e.message);
+      return erro(res, 502, e.status === 400 ? e.message : 'Não consegui gerar o pagamento agora. Tente de novo ou fale comigo.');
+    }
   }
 
   if (acao === 'concluir') {
-    const { data: p } = await banco.from('pedidos').select('id').eq('galeria_id', g.id).eq('codigo', String(corpo.codigo || '')).single();
+    const { data: p } = await banco.from('pedidos').select('*').eq('galeria_id', g.id).eq('codigo', String(corpo.codigo || '')).single();
     if (!p) return erro(res, 404, 'Pedido não encontrado.');
+    // Só um pedido pago (ou sem custo) fecha a seleção.
+    if (p.status !== 'pago') return erro(res, 409, 'O pagamento ainda não foi confirmado.');
     await banco.from('galerias').update({ status: 'selecao_finalizada' }).eq('id', g.id);
     return res.status(200).json({ ok: true });
   }

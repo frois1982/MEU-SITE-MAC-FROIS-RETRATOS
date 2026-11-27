@@ -13,14 +13,12 @@
         "@aws-sdk/s3-request-presigner": "^3.700.0",
         "@supabase/supabase-js": "^2.46.1",
         "lucide-react": "^0.562.0",
-        "qrcode": "^1.5.4",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
         "react-router-dom": "^7.11.0"
     },
     "devDependencies": {
         "@types/node": "^22.14.0",
-        "@types/qrcode": "^1.5.5",
         "@vitejs/plugin-react": "^5.0.0",
         "autoprefixer": "^10.4.0",
         "postcss": "^8.4.0",

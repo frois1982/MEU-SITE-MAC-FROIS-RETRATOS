@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, X, ChevronLeft, ChevronRight, Volume2, VolumeX, ArrowRight, Check, Star, MessageCircle, Copy } from 'lucide-react';
+import { Heart, X, ChevronLeft, ChevronRight, Volume2, VolumeX, ArrowRight, Check, Star, MessageCircle } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import {
   FOTOS_DEMO, DADOS_DEMO, FotoGaleria, DadosGaleria, brl, precoPorFoto, proximaFaixa,
   QUADRO_TAMANHOS, QUADRO_ACABAMENTOS, MINI_QUADROS, ALBUM,
 } from '../../data/galeria-demo';
 import { LINK_AVALIACAO_GOOGLE } from '../../components/AvalieGoogle';
-import QRCode from 'qrcode';
-import { configPix, gerarPixCopiaECola, codigoPedido } from '../../lib/pix';
+import { codigoPedido } from '../../lib/pedido';
+import type { OpcaoCartao } from '../../lib/cartao';
+import { PagamentoAsaas } from './PagamentoAsaas';
 import { trilha } from './trilha';
 import { Produtos, Carrinho } from './Produtos';
 import './galeria.css';
@@ -274,41 +275,10 @@ const montarItens = (escolhidas: string[], carrinho: Carrinho): ItemPedido[] => 
   return itens;
 };
 
-// Pix real: QR com o valor exato e o código do pedido, direto na conta Cora (chave em VITE_PIX_CHAVE).
-const PixPagamento: React.FC<{ total: number; codigo: string }> = ({ total, codigo }) => {
-  const cfg = configPix();
-  const copiaECola = useMemo(() => (cfg ? gerarPixCopiaECola(cfg, total, codigo) : ''), [cfg?.chave, total, codigo]);
-  const [svg, setSvg] = useState('');
-  const [copiado, setCopiado] = useState(false);
-  useEffect(() => {
-    if (!copiaECola) return;
-    QRCode.toString(copiaECola, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } })
-      .then(setSvg).catch(() => setSvg(''));
-  }, [copiaECola]);
-  if (!cfg) return <p className="text-sm text-amber-500/90 text-center">Chave Pix não configurada (VITE_PIX_CHAVE).</p>;
-  const copiar = async () => {
-    try { await navigator.clipboard.writeText(copiaECola); } catch {
-      const t = document.createElement('textarea'); t.value = copiaECola; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
-    }
-    setCopiado(true); setTimeout(() => setCopiado(false), 2500);
-  };
-  return (
-    <div className="flex flex-col items-center text-center">
-      <div className="w-52 h-52 bg-white p-2" aria-label={`QR Code Pix de ${brl(total)}`} dangerouslySetInnerHTML={{ __html: svg }} />
-      <p className="text-white text-lg mt-4 gal-serif">{brl(total)}</p>
-      <p className="text-sm text-zinc-300 mt-2">Aponte a câmera do app do seu banco. O valor já vem preenchido.</p>
-      <button onClick={copiar} className="mt-4 inline-flex items-center gap-2 border border-zinc-700 px-5 py-3 text-[10px] uppercase tracking-[0.25em] text-zinc-200 hover:border-[#d4a54a] hover:text-white">
-        {copiado ? <Check size={12} /> : <Copy size={12} />} {copiado ? 'Código copiado' : 'Copiar código Pix'}
-      </button>
-      <p className="mt-3 text-[10px] text-zinc-600 tracking-[0.15em] uppercase">Pedido {codigo} · Mac Frois · Cora</p>
-    </div>
-  );
-};
-
-const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: (itens: ItemPedido[]) => void; voltar: () => void }> = ({ itensLocais, carrinho, onPago, voltar }) => {
+const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: (itens: ItemPedido[], aprovado?: boolean) => void; voltar: () => void }> = ({ itensLocais, carrinho, onPago, voltar }) => {
   const [forma, setForma] = useState<'pix' | 'cartao'>('pix');
   // Na galeria real o pedido (itens, total e código do Pix) é montado pelo SERVIDOR; no demo, aqui mesmo.
-  const [pedido, setPedido] = useState<{ codigo: string; itens: ItemPedido[]; total: number } | null>(null);
+  const [pedido, setPedido] = useState<{ codigo: string; itens: ItemPedido[]; total: number; cartao?: OpcaoCartao[] | null; asaas?: boolean } | null>(null);
   const [falha, setFalha] = useState('');
   const [enviando, setEnviando] = useState(false);
   const pedidoFeito = useRef(false); // evita pedir duas vezes (o React de testes roda a abertura 2x)
@@ -333,8 +303,7 @@ const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: 
       </section>
     );
   }
-  const { itens, total, codigo } = pedido;
-  const onPagoBtn = concluir;
+  const { itens, total, codigo, cartao, asaas } = pedido;
   return (
     <section className="max-w-5xl mx-auto px-4 md:px-8 pt-28 pb-24">
       <div className="text-center mb-10 ab-surge">
@@ -361,28 +330,33 @@ const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: 
           {total === 0 ? (
             <div className="text-center py-6">
               <p className="text-zinc-300 text-sm">Suas fotos estão dentro do pacote. Nada a pagar.</p>
-              <button onClick={onPagoBtn} disabled={enviando} className="mt-8 bg-white text-black px-8 py-4 text-[11px] font-semibold uppercase tracking-[0.3em] hover:bg-[#f0cf86] disabled:opacity-50">Confirmar minha seleção</button>
+              <button onClick={concluir} disabled={enviando} className="mt-8 bg-white text-black px-8 py-4 text-[11px] font-semibold uppercase tracking-[0.3em] hover:bg-[#f0cf86] disabled:opacity-50">Confirmar minha seleção</button>
+              {falha && <p className="mt-3 text-xs text-red-400">{falha}</p>}
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-2 mb-6">
+              {!!cartao?.length && <div className="grid grid-cols-2 gap-2 mb-6">
                 {(['pix', 'cartao'] as const).map((f) => (
                   <button key={f} onClick={() => setForma(f)} className={`cartao-prod py-3 text-[11px] uppercase tracking-[0.25em] ${forma === f ? 'ativo text-[#f0cf86]' : 'text-zinc-400'}`}>
                     {f === 'pix' ? 'Pix' : 'Cartão'}
                   </button>
                 ))}
-              </div>
-              {forma === 'pix' ? (
-                <>
-                  <PixPagamento total={total} codigo={codigo} />
-                  <button onClick={onPagoBtn} disabled={enviando} className="mt-8 w-full bg-white text-black px-8 py-4 text-[11px] font-semibold uppercase tracking-[0.3em] hover:bg-[#f0cf86] disabled:opacity-50">Já fiz o Pix</button>
-                  {falha && <p className="mt-3 text-xs text-red-400 text-center">{falha}</p>}
-                  <p className="mt-3 text-[11px] text-zinc-500 text-center leading-relaxed">Assim que o pagamento cair, eu confirmo e começo o tratamento das suas fotos.</p>
-                </>
+              </div>}
+              {asaas ? (
+                <PagamentoAsaas forma={cartao?.length ? forma : 'pix'} opcoes={cartao ?? []} total={total} codigo={codigo}
+                  api={apiGaleria} onPago={() => onPago(itens, true)}
+                  onTrocar={cartao?.length ? () => setForma((f) => (f === 'pix' ? 'cartao' : 'pix')) : undefined} />
+              ) : g.real ? (
+                <div className="text-center py-6">
+                  <p className="text-zinc-300 text-sm leading-relaxed">O pagamento pelo site está indisponível no momento. Sua seleção está salva: fale comigo para concluir.</p>
+                  <a href={`https://wa.me/5548996231894?text=${encodeURIComponent(`Olá, Mac! Quero pagar o pedido ${codigo}.`)}`} target="_blank" rel="noopener noreferrer"
+                    className="mt-8 inline-flex items-center gap-2 bg-white text-black px-8 py-4 text-[11px] font-semibold uppercase tracking-[0.3em] hover:bg-[#f0cf86]"><MessageCircle size={14} /> Falar com o Mac</a>
+                </div>
               ) : (
-                <div className="text-sm text-zinc-400 space-y-2 text-center py-6">
-                  <p>Em até 10× de <span className="text-white">{brl(Math.ceil(total / 10))}</span> sem juros.</p>
-                  <p className="text-xs text-zinc-600">Pagamento com cartão em breve. Por enquanto, use o Pix ou fale comigo no WhatsApp.</p>
+                <div className="text-center py-6">
+                  <p className="gal-caps text-[#d4a54a]">Demonstração</p>
+                  <p className="mt-4 text-zinc-300 text-sm leading-relaxed">Na galeria do cliente, aqui aparece o pagamento por Pix ou cartão. Nesta demonstração nada é cobrado.</p>
+                  <button onClick={() => onPago(itens, true)} className="mt-8 border border-zinc-700 px-5 py-3 text-[10px] uppercase tracking-[0.25em] text-zinc-200 hover:border-[#d4a54a]">Ver a tela final</button>
                 </div>
               )}
             </>
@@ -393,7 +367,7 @@ const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: 
   );
 };
 
-const Confirmado: React.FC<{ capa: FotoGaleria; itens: ItemPedido[] }> = ({ capa, itens }) => {
+const Confirmado: React.FC<{ capa: FotoGaleria; itens: ItemPedido[]; aprovado?: boolean }> = ({ capa, itens, aprovado }) => {
   const temProduto = itens.some((i) => /Quadro|mini|Álbum/i.test(i.nome));
   const brilhos = useMemo(() => Array.from({ length: 28 }, (_, i) => ({ left: `${(i * 37) % 100}%`, top: `${60 + ((i * 53) % 40)}%`, delay: `${(i * 0.37) % 4}s` })), []);
   return (
@@ -403,12 +377,10 @@ const Confirmado: React.FC<{ capa: FotoGaleria; itens: ItemPedido[] }> = ({ capa
       <div className="brilhos absolute inset-0 pointer-events-none">{brilhos.map((b, i) => <i key={i} style={{ left: b.left, top: b.top, animationDelay: b.delay }} />)}</div>
       <div className="relative max-w-3xl mx-auto px-6 pt-32 pb-24 text-center">
         <div className="selo mx-auto"><Check size={40} className="text-[#f0cf86]" /></div>
-        <p className="gal-caps text-[#d4a54a] mt-8 ab-surge">{itens.some((i) => i.valor > 0) ? 'Pedido recebido' : 'Seleção confirmada'}</p>
+        <p className="gal-caps text-[#d4a54a] mt-8 ab-surge">{aprovado ? 'Pagamento aprovado' : 'Seleção confirmada'}</p>
         <h2 className="gal-serif italic text-5xl md:text-7xl text-white mt-4 ab-surge" style={{ animationDelay: '.3s' }}>Obrigado, {g.cliente}.</h2>
         <p className="mt-6 text-zinc-300 font-light leading-relaxed ab-surge" style={{ animationDelay: '.6s' }}>
-          {itens.some((i) => i.valor > 0)
-            ? 'Recebi a sua seleção. Assim que o Pix cair na minha conta, eu confirmo por aqui e começa a parte que eu mais gosto: o tratamento fino de cada imagem.'
-            : 'Recebi a sua seleção. Agora começa a parte que eu mais gosto: o tratamento fino de cada imagem.'}
+          Recebi a sua seleção. Agora começa a parte que eu mais gosto: o tratamento fino de cada imagem.
         </p>
 
         <ol className="mt-12 text-left border-l border-[#d4a54a]/40 pl-6 space-y-6 max-w-md mx-auto ab-surge" style={{ animationDelay: '.9s' }}>
@@ -477,6 +449,7 @@ export const Galeria: React.FC = () => {
   const [escolhidas, setEscolhidas] = useState<string[]>([]);
   const [carrinho, setCarrinho] = useState<Carrinho>({});
   const [itensFinais, setItensFinais] = useState<ItemPedido[] | null>(null);
+  const [aprovado, setAprovado] = useState(false);
 
   const carregar = useCallback(async () => {
     if (slug === 'demo') { g = DADOS_DEMO; FOTOS = FOTOS_DEMO; setEstado('pronta'); return; }
@@ -558,9 +531,9 @@ export const Galeria: React.FC = () => {
       )}
       {etapa === 'pedido' && (
         <Pedido itensLocais={itensLocais} carrinho={carrinho} voltar={() => irPara('produtos')}
-          onPago={(itens) => { setItensFinais(itens); trilha.climax(); irPara('confirmado'); }} />
+          onPago={(itens, pagoAprovado) => { setAprovado(!!pagoAprovado); setItensFinais(itens); trilha.climax(); irPara('confirmado'); }} />
       )}
-      {etapa === 'confirmado' && <Confirmado capa={destaque} itens={itensFinais ?? itensLocais} />}
+      {etapa === 'confirmado' && <Confirmado capa={destaque} itens={itensFinais ?? itensLocais} aprovado={aprovado} />}
     </div>
   );
 };

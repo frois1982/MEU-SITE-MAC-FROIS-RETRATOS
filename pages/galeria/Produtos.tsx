@@ -171,6 +171,8 @@ const MiniQuadros: React.FC<{ fotos: FotoGaleria[]; qtd: number }> = ({ fotos, q
         <div className="mini-grade" style={{ width: qtd > 3 ? '46%' : '58%', gridTemplateColumns: 'repeat(3, 1fr)', transform: `rotateX(${giro.x}deg) rotateY(${giro.y}deg)`, transition: transicaoGiro(animando) }}>
           {lista.map((f, i) => (
             <div key={i} className="mini">
+              {/* laterais: cada quadrinho é uma caixa com profundidade real */}
+              {['dir', 'esq', 'topo', 'baixo'].map((l) => <div key={l} className={`mini-lado mini-lado-${l}`} />)}
               <div className="mini-face face-oculta" style={{ backgroundImage: `url(${f.mini})`, animation: `mini-surge .9s ${i * 0.12}s ease both` }} />
               <div className="mini-face face-oculta mini-verso"><span>MAC FROIS</span></div>
             </div>
@@ -231,22 +233,51 @@ const CapaCouro: React.FC<{ cliente: string }> = ({ cliente }) => (
   </div>
 );
 
+const ESPESSURA_ALBUM = 38; // px: álbum fechado (capas de couro + miolo)
+const CAPA_ALBUM = 7;       // px: cada metade nunca fica mais fina que a própria capa
+
+/** O "corpo" de uma metade do álbum: bordas do miolo, contracapa de couro e, fechado, a lombada. */
+const BlocoAlbum: React.FC<{ lado: 'esq' | 'dir'; espessura: number; visivel: boolean; lombada?: boolean }> = ({ lado, espessura: d, visivel, lombada }) => (
+  <div className="album-bloco" style={{ left: lado === 'esq' ? 0 : '50%', visibility: visivel ? 'visible' : 'hidden' }}>
+    <div className="album-corpo album-contracapa" style={{ inset: 0, transform: `translateZ(${-d}px) rotateY(180deg)` }}>
+      <div className="absolute inset-0 couro" />
+      <div className="couro-costura" />
+      {lado === 'dir' && <p className="queimado absolute inset-x-0 bottom-[12%] text-center tracking-[0.45em] uppercase" style={{ fontSize: 'clamp(6px,.8vw,9px)' }}>Mac Frois</p>}
+    </div>
+    <div className="album-corpo album-borda-v" style={{ width: d, height: '100%', top: 0, left: lado === 'dir' ? '100%' : 0, marginLeft: -d / 2, transform: `translateZ(${-d / 2}px) rotateY(90deg)` }} />
+    {[0, 100].map((t) => (
+      <div key={t} className="album-corpo album-borda-h" style={{ height: d, width: '100%', left: 0, top: `${t}%`, marginTop: -d / 2, transform: `translateZ(${-d / 2}px) rotateX(90deg)` }} />
+    ))}
+    {lombada && <div className="album-corpo couro-lombada" style={{ width: d, height: '100%', top: 0, left: 0, marginLeft: -d / 2, transform: `translateZ(${-d / 2}px) rotateY(-90deg)` }} />}
+  </div>
+);
+
 const Album: React.FC<{ fotos: FotoGaleria[]; cliente: string }> = ({ fotos, cliente }) => {
-  const { giro, handlers, animando, irPara, foiArraste } = useGiro({ x: 16, y: 0 }, 70);
+  const { giro, handlers, animando, irPara, foiArraste, mostrandoVerso } = useGiro({ x: 16, y: -18 });
   const n = LAMINAS.length;
   const [viradas, setViradas] = useState(0); // 0 = fechado; n = última lâmina aberta
-  const virar = () => { if (!foiArraste()) setViradas((v) => (v >= n ? 0 : v + 1)); };
+  const virar = () => {
+    if (foiArraste()) return;
+    if (mostrandoVerso()) return irPara({ x: 16, y: -18 }); // de costas, o toque primeiro traz a frente
+    setViradas((v) => (v >= n ? 0 : v + 1));
+  };
+  // Ao folhear, a espessura passa aos poucos da metade direita para a esquerda.
+  const parte = (fracao: number) => CAPA_ALBUM + (ESPESSURA_ALBUM - CAPA_ALBUM) * fracao;
+  const fechado = viradas === 0;
 
   // Folha i: frente = (i === 0 ? capa : página direita da lâmina i-1); verso = página esquerda da lâmina i.
   return (
     <div className="parede parede-azul w-full aspect-[4/3] md:aspect-[16/9] grid place-items-center select-none touch-none cursor-grab active:cursor-grabbing" {...handlers} onClick={virar}>
       <div className="luz" />
-      <div className="absolute top-3 right-3 z-[5]">
-        <button onClick={(e) => { e.stopPropagation(); irPara({ x: 16, y: 0 }); }} aria-label="Voltar à posição inicial" className="w-8 h-8 grid place-items-center bg-black/50 backdrop-blur border border-white/10 text-zinc-300 hover:text-white"><RotateCcw size={12} /></button>
+      <div onClick={(e) => e.stopPropagation()}>
+        <BotoesGiro verso={mostrandoVerso()} onVirar={() => irPara({ x: 12, y: giro.y + 180 })} onFrente={() => irPara({ x: 16, y: -18 })} />
       </div>
-      <div className="album relative z-[2]" style={{ width: '74%', aspectRatio: '2 / 1', transform: `rotateX(${giro.x}deg) rotateY(${giro.y}deg) translateX(${viradas === 0 ? '-25%' : '0'})`, transition: `${transicaoGiro(animando)}`, transitionProperty: 'transform' }}>
+      <div className="relative z-[2] w-full grid place-items-center" style={{ perspective: 1600 }}>
+      <div className="album relative" style={{ width: '74%', aspectRatio: '2 / 1', transform: `rotateX(${giro.x}deg) rotateY(${giro.y}deg) translateX(${fechado ? '-25%' : '0'})`, transition: `${transicaoGiro(animando)}`, transitionProperty: 'transform' }}>
+        <BlocoAlbum lado="esq" espessura={parte(viradas / n)} visivel={!fechado} />
+        <BlocoAlbum lado="dir" espessura={parte((n - viradas) / n)} visivel lombada={fechado} />
         <div className="album-base">
-          <div className="w-1/2 h-full relative transition-opacity duration-700" style={{ opacity: viradas === 0 ? 0 : 1 }}><div className="absolute inset-0 couro" /></div>
+          <div className="w-1/2 h-full relative" style={{ visibility: fechado ? 'hidden' : 'visible' }}><div className="absolute inset-0 couro" /></div>
           <div className="w-1/2 h-full relative"><PaginaAlbum pagina={LAMINAS[n - 1][1]} fotos={fotos} /></div>
         </div>
         {Array.from({ length: n }, (_, i) => (
@@ -258,8 +289,9 @@ const Album: React.FC<{ fotos: FotoGaleria[]; cliente: string }> = ({ fotos, cli
           </div>
         ))}
       </div>
+      </div>
       <p className="absolute bottom-2 left-0 right-0 text-center text-[9px] tracking-[0.3em] uppercase text-zinc-400 z-[4] pointer-events-none">
-        {viradas === 0 ? 'Toque para abrir · arraste para inclinar' : viradas >= n ? 'Toque para fechar' : `Lâmina ${viradas} de ${n} · toque para folhear`}
+        {viradas === 0 ? 'Toque para abrir · arraste para girar' : viradas >= n ? 'Toque para fechar' : `Lâmina ${viradas} de ${n} · toque para folhear`}
       </p>
     </div>
   );
@@ -412,7 +444,7 @@ export const Produtos: React.FC<{
             <p className="text-zinc-500 text-xs mt-1">{ALBUM.detalhe}</p>
             <p className="text-sm text-zinc-400 font-light leading-relaxed mt-4">Capa em couro legítimo com o seu nome marcado a fogo. Diagramado por mim com as suas fotos. Você aprova o layout antes da impressão.</p>
             <p className="text-[#f0cf86] text-2xl mt-6">{brl(ALBUM.preco)}</p>
-            <p className="text-zinc-500 text-xs">ou 10× de {brl(Math.round(ALBUM.preco / 10))} sem juros</p>
+            <p className="text-zinc-500 text-xs">no Pix, ou no cartão em até 12× (com a taxa do cartão)</p>
             <div className="mt-8">
               <Botao ativo={!!carrinho.album} preco={ALBUM.preco} onClick={() => setCarrinho({ ...carrinho, album: !carrinho.album })} />
             </div>
