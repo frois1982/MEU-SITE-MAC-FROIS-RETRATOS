@@ -15,6 +15,10 @@ const CorporatePhotographer = lazy(() => import('./pages/CorporatePhotographer')
 const FamilyPhotographer = lazy(() => import('./pages/FamilyPhotographer').then((m) => ({ default: m.FamilyPhotographer })));
 const About = lazy(() => import('./pages/About').then((m) => ({ default: m.About })));
 const LandingRota = lazy(() => import('./pages/LandingRota'));
+// Galeria do cliente (seleção de fotos e pedidos): tela própria, sem menu e rodapé do site.
+const Galeria = lazy(() => import('./pages/galeria/Galeria'));
+// Painel do Mac (protegido por senha no servidor).
+const Estudio = lazy(() => import('./pages/estudio/Estudio'));
 
 // Scroll to top helper
 const ScrollToTop = () => {
@@ -44,6 +48,9 @@ const App: React.FC = () => {
             <Route path="/ensaio-de-familia-florianopolis" element={<FamilyPhotographer />} />
             <Route path="/jornada" element={<Navigate to="/" replace />} />
             <Route path="/contato" element={<Contact />} />
+            <Route path="/galeria/:slug" element={<Galeria />} />
+            <Route path="/estudio" element={<Estudio />} />
+            <Route path="/estudio/:id" element={<Estudio />} />
             {/* qualquer outro endereço: páginas de destino (casal, praias, advogados, médicos...) */}
             <Route path="*" element={<LandingRota />} />
           </Routes>

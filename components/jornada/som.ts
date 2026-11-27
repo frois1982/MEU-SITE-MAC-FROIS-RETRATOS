@@ -1,10 +1,11 @@
-// Som da jornada, sintetizado no próprio navegador (sem arquivo, sem licença).
+// Som da jornada: trilha "Grand Epic Cinematic Trailer" (Adobe Stock 413924498, licenciada), a mesma da galeria do cliente.
 // Começa DESLIGADO: navegadores só liberam áudio depois de um toque do usuário.
+// Os cliques discretos da rolagem continuam sintetizados aqui e passam pelo mesmo volume geral.
 let ctx: AudioContext | null = null;
 let mestre: GainNode | null = null;
-import { construirAmbiente, Ambiente } from './ambiente';
-let ambiente: Ambiente | null = null;
+let faixa: HTMLAudioElement | null = null;
 let ligado = false;
+const VOLUME_TRILHA = 0.6;
 
 const criar = () => {
   if (ctx) return;
@@ -17,9 +18,18 @@ const criar = () => {
 };
 
 const iniciarAmbiente = () => {
-  if (!ctx || !mestre || ambiente) return;
-  // Meditativo, afinado em 432 Hz (ver ambiente.ts).
-  ambiente = construirAmbiente(ctx, mestre);
+  if (!ctx || !mestre) return;
+  if (!faixa) {
+    faixa = new Audio();
+    faixa.src = faixa.canPlayType('audio/mp4') ? '/audio/trilha-grand-epic.m4a' : '/audio/trilha-grand-epic.mp3';
+    faixa.loop = true;
+    faixa.preload = 'auto';
+    // a trilha passa pelo volume geral (mestre): assim a entrada e a saída suaves valem para ela também
+    const g = ctx.createGain();
+    g.gain.value = VOLUME_TRILHA;
+    ctx.createMediaElementSource(faixa).connect(g).connect(mestre);
+  }
+  faixa.play().catch(() => {});
 };
 
 export const somLigado = () => ligado;
@@ -32,7 +42,7 @@ export const alternarSom = async (): Promise<boolean> => {
     iniciarAmbiente();
     mestre.gain.cancelScheduledValues(ctx.currentTime);
     mestre.gain.setValueAtTime(mestre.gain.value, ctx.currentTime);
-    mestre.gain.linearRampToValueAtTime(1, ctx.currentTime + 6);   // entra devagar, como uma respiração
+    mestre.gain.linearRampToValueAtTime(1, ctx.currentTime + 3);   // entra devagar, junto com a abertura suave da trilha
     ligado = true;
     clique();
   } else {
@@ -40,8 +50,8 @@ export const alternarSom = async (): Promise<boolean> => {
     mestre.gain.setValueAtTime(mestre.gain.value, ctx.currentTime);
     mestre.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.5);
     ligado = false;
-    // depois do fade, desliga de verdade (economiza bateria)
-    setTimeout(() => { if (!ligado) { ambiente?.parar(); ambiente = null; } }, 1700);
+    // depois do fade, pausa de verdade (economiza bateria); ao religar, continua de onde parou
+    setTimeout(() => { if (!ligado) faixa?.pause(); }, 1700);
   }
   return ligado;
 };

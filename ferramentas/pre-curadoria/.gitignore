@@ -1,0 +1,4 @@
+# modelo baixado do Google MediaPipe (3,6 MB) e resultados de testes: ficam só no computador
+modelos/*.task
+_testes/
+__pycache__/
