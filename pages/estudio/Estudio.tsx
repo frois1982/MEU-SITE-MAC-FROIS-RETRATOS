@@ -177,6 +177,7 @@ const Detalhe: React.FC<{ id: string }> = ({ id }) => {
   const [d, setD] = useState<any>(null);
   const [msg, setMsg] = useState('');
   const [copiado, setCopiado] = useState('');
+  const [aviso, setAviso] = useState('');
   const carregar = useCallback(() => api('detalhe', undefined, `&id=${id}`).then(setD).catch((e) => setMsg(e.message)), [id]);
   useEffect(() => { carregar(); }, [carregar]);
   if (!d) return <p className="p-10 text-zinc-500">{msg || 'Carregando…'}</p>;
@@ -186,9 +187,31 @@ const Detalhe: React.FC<{ id: string }> = ({ id }) => {
   const numeros = escolhidas.map((f: any) => (f.arquivo.match(/(\d+)(?=\.[^.]+$)/) || [, f.arquivo])[1]);
   const copiar = async (texto: string, qual: string) => { await navigator.clipboard.writeText(texto); setCopiado(qual); setTimeout(() => setCopiado(''), 2000); };
   const mudar = async (campos: Record<string, unknown>) => { await api('atualizar', { id, ...campos }); carregar(); };
-  const whatsapp = g.cliente_whatsapp
-    ? `https://wa.me/55${String(g.cliente_whatsapp).replace(/\D/g, '').replace(/^55/, '')}?text=${encodeURIComponent(`Olá, ${g.cliente_nome.split(' ')[0]}! Suas fotos estão prontas para você escolher: ${link}`)}`
-    : null;
+  const linkCliente = g.codigo_acesso ? `${link}?acesso=${g.codigo_acesso}` : link;
+  const primeiroNome = g.cliente_nome.split(' ')[0];
+  const mensagemWhats = `Olá, ${primeiroNome}! ✨ Suas fotos estão prontas para você escolher.
+
+É só tocar no link:
+${linkCliente}
+
+Se pedir senha: ${g.codigo_acesso ?? ''}${g.prazo ? `
+Prazo para escolher: até ${dataBR(g.prazo)}` : ''}
+
+Qualquer dúvida, estou por aqui. Mac Frois`;
+  const whatsapp = `https://wa.me/${g.cliente_whatsapp ? '55' + String(g.cliente_whatsapp).replace(/\D/g, '').replace(/^55/, '') : ''}?text=${encodeURIComponent(mensagemWhats)}`;
+  const liberar = async (acao: 'liberar' | 'reenviar', enviarEmail = true) => {
+    setAviso('Enviando…');
+    try {
+      const r = await api(acao, { id, enviar_email: enviarEmail });
+      setAviso(
+        r.email === 'enviado' ? `E-mail enviado para ${g.cliente_email} com o link e a senha ${r.codigo}.`
+        : r.email === 'sem_email' ? `Galeria liberada com a senha ${r.codigo}. Sem e-mail cadastrado: envie pelo WhatsApp.`
+        : r.email === 'nao_configurado' ? `Galeria liberada (senha ${r.codigo}), mas o envio de e-mail ainda não está configurado neste servidor.`
+        : `Galeria liberada (senha ${r.codigo}), mas o e-mail falhou: ${String(r.email).replace(/^falhou: /, '')}`,
+      );
+      carregar();
+    } catch (e: any) { setAviso(e.message); }
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-8 py-10">
@@ -198,15 +221,34 @@ const Detalhe: React.FC<{ id: string }> = ({ id }) => {
         <Selo s={g.status} />
       </div>
 
-      {/* Link do cliente */}
-      <div className="mt-8 border border-zinc-800 p-5 flex flex-wrap items-center gap-3">
-        <code className="text-sm text-[#f0cf86] break-all flex-1 min-w-[240px]">{link}</code>
-        <button className={botaoLinha} onClick={() => copiar(link, 'link')}>{copiado === 'link' ? <Check size={14} /> : <Copy size={14} />} Copiar link</button>
-        <a className={botaoLinha} href={`/galeria/${g.slug}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Ver como cliente</a>
-        {g.status === 'rascunho'
-          ? <button className={botao} disabled={!d.fotos.length} onClick={() => mudar({ status: 'enviada' })}>Liberar para o cliente</button>
-          : whatsapp && <a className={botao} href={whatsapp} target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>}
-        {g.status === 'rascunho' && <p className="w-full text-xs text-zinc-500">Enquanto for rascunho, o link não abre para o cliente.</p>}
+      {/* Envio ao cliente */}
+      <div className="mt-8 border border-zinc-800 p-5">
+        {g.status === 'rascunho' ? (
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex-1 min-w-[240px]">
+              <p className="text-white">Pronta para enviar?</p>
+              <p className="text-xs text-zinc-500 mt-1">
+                Ao liberar, o sistema cria uma senha de acesso{g.cliente_email ? <> e envia um e-mail para <b className="text-zinc-300">{g.cliente_email}</b> com o link e a senha</> : ' (sem e-mail cadastrado: você envia pelo WhatsApp)'}.
+              </p>
+            </div>
+            <button className={botao} disabled={!d.fotos.length} onClick={() => liberar('liberar')}>{g.cliente_email ? 'Liberar e enviar e-mail' : 'Liberar galeria'}</button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex-1 min-w-[240px]">
+              <code className="text-sm text-[#f0cf86] break-all">{link}</code>
+              {g.codigo_acesso && <p className="text-xs text-zinc-400 mt-2">Senha de acesso: <b className="font-mono tracking-[0.3em] text-white text-sm">{g.codigo_acesso}</b></p>}
+              {g.email_enviado_em && <p className="text-[11px] text-zinc-500 mt-1">E-mail enviado em {new Date(g.email_enviado_em).toLocaleString('pt-BR')}</p>}
+            </div>
+            <a className={botao} href={whatsapp} target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
+            <button className={botaoLinha} onClick={() => copiar(mensagemWhats, 'msg')}>{copiado === 'msg' ? <Check size={14} /> : <Copy size={14} />} Copiar mensagem</button>
+            <button className={botaoLinha} onClick={() => copiar(linkCliente, 'link')}>{copiado === 'link' ? <Check size={14} /> : <Copy size={14} />} Copiar link</button>
+            <a className={botaoLinha} href={`/galeria/${g.slug}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Ver como cliente</a>
+            {g.cliente_email && <button className={botaoLinha} onClick={() => liberar('reenviar')}>Reenviar e-mail</button>}
+            {!g.codigo_acesso && <button className={botaoLinha} onClick={() => liberar('liberar', false)}>Criar senha de acesso</button>}
+          </div>
+        )}
+        {aviso && <p className="mt-4 text-sm text-[#f0cf86]">{aviso}</p>}
       </div>
 
       {/* Pedidos */}

@@ -491,6 +491,14 @@ export const Galeria: React.FC = () => {
       setEscolhidas(j.selecionadas);
       setEstado('pronta');
     } catch (e: any) {
+      // Link mágico (vindo do e-mail ou do WhatsApp): ...?acesso=SENHA entra direto, sem digitar.
+      const url = new URL(window.location.href);
+      const acesso = url.searchParams.get('acesso');
+      if (e.status === 401 && e.dados?.precisaSenha && acesso) {
+        url.searchParams.delete('acesso');
+        window.history.replaceState(null, '', url.pathname + url.search + url.hash); // a senha não fica no endereço
+        try { await apiGaleria('senha', { senha: acesso }); return carregar(); } catch { /* senha antiga: pede para digitar */ }
+      }
       if (e.status === 401 && e.dados?.precisaSenha) { setClienteSenha(e.dados.cliente || ''); setEstado('senha'); }
       else setEstado(e.status === 404 ? 'nao_encontrada' : 'erro');
     }

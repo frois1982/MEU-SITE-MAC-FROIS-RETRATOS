@@ -2,7 +2,9 @@
 import {
   db, linkLeitura, linkEnvio, apagarArquivos, chaveFoto, criarSessao, lerSessao, cookie,
   hashSenha, iguaisSeguro, erro,
-} from '../servidor/base';
+} from '../servidor/base.js';
+import { enviarEmailGaleria, emailConfigurado } from '../servidor/email.js';
+import { randomBytes } from 'node:crypto';
 
 export const config = { runtime: 'nodejs' };
 
@@ -13,7 +15,21 @@ const slugDe = (nome: string) =>
   nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) +
   '-' + Math.random().toString(36).slice(2, 7);
 
-const arquivoValido = (n: unknown): n is string => typeof n === 'string' && /^[^/\\]{1,180}\.(jpe?g|png|webp)$/i.test(n);
+// Senha curta e fácil de digitar (sem letras/números que se confundem: 0/O, 1/I/L).
+const gerarCodigo = () => {
+  const alfabeto = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const bytes = randomBytes(6);
+  return Array.from(bytes, (b) => alfabeto[b % alfabeto.length]).join('');
+};
+
+const origemSite = (req: any) => {
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, '');
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0];
+  return `${proto}://${host}`;
+};
+
+const arquivoValido =(n: unknown): n is string => typeof n === 'string' && /^[^/\\]{1,180}\.(jpe?g|png|webp)$/i.test(n);
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'no-store');
@@ -118,6 +134,38 @@ export default async function handler(req: any, res: any) {
       if (primeira) await banco.from('galerias').update({ capa_foto_id: primeira.id }).eq('id', id);
     }
     return res.status(200).json({ ok: true });
+  }
+
+  // Libera a galeria: gera a senha de acesso, protege a galeria e (se houver e-mail) envia ao cliente.
+  if (acao === 'liberar' || acao === 'reenviar') {
+    const { data: g } = await banco.from('galerias').select('*').eq('id', id).single();
+    if (!g) return erro(res, 404, 'Galeria não encontrada.');
+    const { count } = await banco.from('fotos').select('id', { count: 'exact', head: true }).eq('galeria_id', id);
+    if (!count) return erro(res, 400, 'Envie as fotos antes de liberar.');
+    let codigo: string = g.codigo_acesso;
+    if (!codigo || acao === 'liberar' && corpo.nova_senha) {
+      codigo = gerarCodigo();
+    }
+    const campos: Record<string, unknown> = { codigo_acesso: codigo, senha_hash: hashSenha(codigo) };
+    if (g.status === 'rascunho') campos.status = 'enviada';
+    await banco.from('galerias').update(campos).eq('id', id);
+    const link = `${origemSite(req)}/galeria/${g.slug}?acesso=${codigo}`;
+    let email: string = 'sem_email';
+    if (corpo.enviar_email !== false && g.cliente_email) {
+      if (!emailConfigurado()) email = 'nao_configurado';
+      else {
+        try {
+          const capa = g.capa_foto_id ? await banco.from('fotos').select('arquivo').eq('id', g.capa_foto_id).single() : null;
+          await enviarEmailGaleria({
+            para: g.cliente_email, nome: g.cliente_nome, titulo: g.titulo, link, codigo, prazo: g.prazo,
+            capa: capa?.data ? await linkLeitura(chaveFoto(id, 'm', capa.data.arquivo), 7 * 24 * 3600) : null,
+          });
+          await banco.from('galerias').update({ email_enviado_em: new Date().toISOString() }).eq('id', id);
+          email = 'enviado';
+        } catch (e: any) { email = `falhou: ${e.message}`; }
+      }
+    }
+    return res.status(200).json({ ok: true, codigo, link, email });
   }
 
   if (acao === 'atualizar') {

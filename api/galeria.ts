@@ -1,7 +1,7 @@
 // API da galeria do CLIENTE: carregar fotos, escolher, montar o pedido (preços calculados aqui) e concluir.
-import { db, linkLeitura, chaveFoto, criarSessao, lerSessao, cookie, conferirSenha, erro } from '../servidor/base';
-import { calcularPedido } from '../servidor/precos';
-import { codigoPedido } from '../lib/pix';
+import { db, linkLeitura, chaveFoto, criarSessao, lerSessao, cookie, conferirSenha, erro } from '../servidor/base.js';
+import { calcularPedido } from '../servidor/precos.js';
+import { codigoPedido } from '../lib/pix.js';
 
 export const config = { runtime: 'nodejs' };
 
@@ -18,7 +18,56 @@ export default async function handler(req: any, res: any) {
 
   const banco = db();
   const { data: g } = await banco.from('galerias').select('*').eq('slug', slug).single();
-  if (!g || g.status === 'rascunho' || g.status === 'arquivada') return erro(res, 404, 'Galeria não encontrada.');
+  const indisponivel = !g || g.status === 'rascunho' || g.status === 'arquivada';
+  if (indisponivel && acao === 'pagina') {
+    // Galeria inexistente (ou /galeria/demo): entrega o site normal; a própria tela mostra o aviso.
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    const proto = String(req.headers['x-forwarded-proto'] || (req.socket?.encrypted ? 'https' : 'http')).split(',')[0];
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(200).send(await fetch(`${proto}://${host}/index.html`).then((r) => r.text()));
+  }
+  if (!g || indisponivel) return erro(res, 404, 'Galeria não encontrada.');
+
+  // ——— Prévia do link (WhatsApp, Instagram, e-mail): foto de capa + nome, sem precisar de senha ———
+  if (acao === 'capa') {
+    const { data: f } = g.capa_foto_id
+      ? await banco.from('fotos').select('arquivo').eq('id', g.capa_foto_id).single()
+      : await banco.from('fotos').select('arquivo').eq('galeria_id', g.id).order('ordem').limit(1).single();
+    if (!f) return erro(res, 404, 'Sem capa.');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.statusCode = 302;
+    res.setHeader('Location', await linkLeitura(chaveFoto(g.id, 'm', f.arquivo), 24 * 3600));
+    return res.end();
+  }
+  if (acao === 'pagina') {
+    // A Vercel manda /galeria/<slug> para cá: devolvemos o site normal com as etiquetas da prévia já preenchidas.
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    const proto = String(req.headers['x-forwarded-proto'] || (req.socket?.encrypted ? 'https' : 'http')).split(',')[0];
+    const origem = `${proto}://${host}`;
+    const base = await fetch(`${origem}/index.html`).then((r) => r.text());
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+    const primeiro = String(g.cliente_nome).split(' ')[0];
+    const titulo = esc(`${primeiro}, suas fotos estão prontas · Mac Frois`);
+    const desc = esc(`${g.titulo}. Escolha as suas fotos favoritas.`);
+    const imagem = `${origem}/api/galeria?acao=capa&slug=${g.slug}`;
+    const etiquetas = `<title>${titulo}</title>
+<meta name="robots" content="noindex, nofollow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${titulo}">
+<meta property="og:description" content="${desc}">
+<meta property="og:image" content="${imagem}">
+<meta property="og:image:width" content="640">
+<meta property="og:image:alt" content="${esc(`Retrato de ${primeiro}`)}">
+<meta property="og:url" content="${origem}/galeria/${g.slug}">
+<meta name="twitter:card" content="summary_large_image">`;
+    const html = base
+      .replace(/<title>[\s\S]*?<\/title>/i, '')
+      .replace(/<meta[^>]+(property="og:[^"]+"|name="twitter:[^"]+"|name="description"|name="robots")[^>]*>\s*/gi, '')
+      .replace(/<head>/i, `<head>\n${etiquetas}`);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.status(200).send(html);
+  }
 
   // Senha (opcional): depois de digitada, vale por 7 dias neste aparelho.
   if (acao === 'senha') {

@@ -83,3 +83,8 @@ revoke all on public.galerias, public.fotos, public.selecoes, public.pedidos fro
 -- No máximo UM pedido em aberto por galeria (evita pedidos duplicados por clique duplo ou internet lenta).
 create unique index if not exists pedidos_um_aberto_por_galeria
   on public.pedidos (galeria_id) where status = 'aguardando_pagamento';
+
+-- Senha de acesso gerada automaticamente ao liberar a galeria (vai no e-mail e na mensagem de WhatsApp).
+-- Fica legível para o Mac poder reenviar; a conferência usa senha_hash.
+alter table public.galerias add column if not exists codigo_acesso text;
+alter table public.galerias add column if not exists email_enviado_em timestamptz;

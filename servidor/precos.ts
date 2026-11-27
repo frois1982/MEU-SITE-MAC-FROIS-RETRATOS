@@ -1,7 +1,7 @@
 // Cálculo do pedido NO SERVIDOR: o navegador só diz o que o cliente escolheu; preço e total vêm daqui.
 import {
   precoPorFoto, QUADRO_TAMANHOS, QUADRO_ACABAMENTOS, MINI_QUADROS, ALBUM, type FaixaPreco,
-} from '../data/galeria-demo';
+} from '../data/galeria-demo.js';
 
 export type CarrinhoPedido = {
   quadro?: { tamanho: string; acabamento: string };
