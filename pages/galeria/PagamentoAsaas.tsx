@@ -16,7 +16,8 @@ export const PagamentoAsaas: React.FC<{
   api: (acao: string, dados?: Record<string, unknown>) => Promise<any>;
   onPago: (noCartao: boolean) => void;
   onTrocar?: () => void; // troca entre Pix e cartão (só existe quando as duas formas estão disponíveis)
-}> = ({ forma, opcoes, total, codigo, api, onPago, onTrocar }) => {
+  onTelaAberta?: (aberta: boolean) => void; // QR ou tela do cartão à mostra
+}> = ({ forma, opcoes, total, codigo, api, onPago, onTrocar, onTelaAberta }) => {
   const [parcelas, setParcelas] = useState(1);
   const [nome, setNome] = useState('');
   const [documento, setDocumento] = useState('');
@@ -50,6 +51,9 @@ export const PagamentoAsaas: React.FC<{
   }, [cobranca, conferir]);
 
   useEffect(() => { setMsg(''); }, [forma]);
+
+  const telaAberta = cobranca?.forma === forma;
+  useEffect(() => { onTelaAberta?.(telaAberta); }, [telaAberta, onTelaAberta]);
 
   // Quem pagou, saiu desta tela e voltou: confere logo ao abrir.
   useEffect(() => { conferir(false); }, [conferir]);
@@ -86,7 +90,7 @@ export const PagamentoAsaas: React.FC<{
     </>
   );
 
-  if (cobranca && cobranca.forma === forma) {
+  if (cobranca && telaAberta) {
     if (cobranca.pix) {
       return (
         <div className="flex flex-col items-center text-center">

@@ -277,6 +277,7 @@ const montarItens = (escolhidas: string[], carrinho: Carrinho): ItemPedido[] => 
 
 const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: (itens: ItemPedido[], aprovado?: boolean) => void; voltar: () => void }> = ({ itensLocais, carrinho, onPago, voltar }) => {
   const [forma, setForma] = useState<'pix' | 'cartao'>('pix');
+  const [cobrancaNaTela, setCobrancaNaTela] = useState(false); // com o QR ou o cartão abertos, some a escolha do alto
   // Na galeria real o pedido (itens, total e código do Pix) é montado pelo SERVIDOR; no demo, aqui mesmo.
   const [pedido, setPedido] = useState<{ codigo: string; itens: ItemPedido[]; total: number; cartao?: OpcaoCartao[] | null; asaas?: boolean } | null>(null);
   const [falha, setFalha] = useState('');
@@ -335,7 +336,7 @@ const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: 
             </div>
           ) : (
             <>
-              {!!cartao?.length && <div className="grid grid-cols-2 gap-2 mb-6">
+              {!!cartao?.length && !cobrancaNaTela && <div className="grid grid-cols-2 gap-2 mb-6">
                 {(['pix', 'cartao'] as const).map((f) => (
                   <button key={f} onClick={() => setForma(f)} className={`cartao-prod py-3 text-[11px] uppercase tracking-[0.25em] ${forma === f ? 'ativo text-[#f0cf86]' : 'text-zinc-400'}`}>
                     {f === 'pix' ? 'Pix' : 'Cartão'}
@@ -344,7 +345,7 @@ const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: 
               </div>}
               {asaas ? (
                 <PagamentoAsaas forma={cartao?.length ? forma : 'pix'} opcoes={cartao ?? []} total={total} codigo={codigo}
-                  api={apiGaleria} onPago={() => onPago(itens, true)}
+                  api={apiGaleria} onPago={() => onPago(itens, true)} onTelaAberta={setCobrancaNaTela}
                   onTrocar={cartao?.length ? () => setForma((f) => (f === 'pix' ? 'cartao' : 'pix')) : undefined} />
               ) : g.real ? (
                 <div className="text-center py-6">
