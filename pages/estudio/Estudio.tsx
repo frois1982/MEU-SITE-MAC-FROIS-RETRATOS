@@ -6,6 +6,7 @@ import { api, botao, botaoLinha, campo, linkWhats } from './comum';
 import { Clientes } from './Clientes';
 import { EditarPrazo, AtalhosPrazo } from './Prazo';
 import { Enviada } from './Enviada';
+import { Selecionadas, TodasAsFotos } from './Fotos';
 import './estudio.css';
 
 const brl = (v: number) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -394,43 +395,14 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
         </section>
       )}
 
-      {/* Seleção do cliente */}
-      <section className="mt-10">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <h2 className="text-[11px] uppercase tracking-[0.3em] text-zinc-400">Escolhidas pelo cliente: {escolhidas.length} de {g.fotos_contratadas} incluídas</h2>
-          {escolhidas.length > 0 && (
-            <button className={botaoLinha} onClick={() => copiar(numeros.join(' '), 'lr')}>
-              {copiado === 'lr' ? <Check size={14} /> : <Copy size={14} />} Copiar filtro do Lightroom
-            </button>
-          )}
-        </div>
-        {escolhidas.length > 0
-          ? <p className="text-xs text-zinc-500 mb-3">No Lightroom: Biblioteca → Filtro de texto → “Nome do arquivo” → “Contém” → cole. Fica: {numeros.slice(0, 6).join(' ')}{numeros.length > 6 ? ' …' : ''}</p>
-          : <p className="text-xs text-zinc-600">O cliente ainda não escolheu.</p>}
-        {g.status === 'selecao_finalizada' && <button className={`${botaoLinha} mb-4`} onClick={() => mudar({ status: 'enviada' })}>Reabrir para o cliente alterar</button>}
-      </section>
+      {/* Selecionadas em destaque, acima da galeria completa */}
+      <Selecionadas fotos={escolhidas} contratadas={g.fotos_contratadas} fechada={['selecao_finalizada', 'entregue'].includes(g.status)} numeros={numeros}
+        copiado={copiado === 'lr'} onCopiar={() => copiar(numeros.join(' '), 'lr')} onReabrir={() => mudar({ status: 'enviada' })} />
 
-      {/* Fotos */}
-      <section className="mt-6">
-        <h2 className="text-[11px] uppercase tracking-[0.3em] text-zinc-400 mb-3">Fotos da galeria ({d.fotos.length})</h2>
-        {['rascunho', 'enviada'].includes(g.status) && <Envio id={id} onFim={carregar} />}
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 mt-4">
-          {d.fotos.map((f: any) => {
-            const sel = d.selecionadas.includes(f.id);
-            return (
-              <figure key={f.id} className={`relative group ${sel ? 'outline outline-2 outline-[#d4a54a]' : ''}`}>
-                <img src={f.mini} alt={f.arquivo} loading="lazy" className="w-full aspect-[2/3] object-cover bg-zinc-900" />
-                <figcaption className="absolute inset-x-0 bottom-0 bg-black/70 text-[10px] text-zinc-300 px-1.5 py-1 truncate">{f.arquivo}</figcaption>
-                {g.capa_foto_id === f.id && <span className="absolute top-1 left-1 bg-[#d4a54a] text-black text-[9px] px-1.5 uppercase tracking-wider">capa</span>}
-                <div className="absolute top-1 right-1 hidden group-hover:flex gap-1">
-                  {g.capa_foto_id !== f.id && <button title="Usar como capa" className="bg-black/80 text-[9px] text-white px-1.5 py-1 uppercase" onClick={() => mudar({ capa_foto_id: f.id })}>capa</button>}
-                  {g.status !== 'selecao_finalizada' && <button title="Remover foto" className="bg-black/80 text-white p-1" onClick={async () => { if (confirm(`Remover ${f.arquivo} da galeria?`)) { await api('remover_foto', { foto_id: f.id }); carregar(); } }}><Trash2 size={12} /></button>}
-                </div>
-              </figure>
-            );
-          })}
-        </div>
-      </section>
+      <TodasAsFotos key={id} fotos={d.fotos} selecionadas={d.selecionadas} capaId={g.capa_foto_id} podeRemover={g.status !== 'selecao_finalizada'}
+        envio={['rascunho', 'enviada'].includes(g.status) ? <Envio id={id} onFim={carregar} /> : undefined}
+        onCapa={(fotoId) => mudar({ capa_foto_id: fotoId })}
+        onRemover={async (f) => { if (confirm(`Remover ${f.arquivo} da galeria?`)) { await api('remover_foto', { foto_id: f.id }); carregar(); } }} />
 
       <section className="mt-12 border-t border-zinc-900 pt-6 flex flex-wrap gap-3">
         {g.status !== 'entregue' && g.status !== 'rascunho' && <button className={botaoLinha} onClick={() => mudar({ status: 'entregue' })}>Marcar como entregue</button>}
