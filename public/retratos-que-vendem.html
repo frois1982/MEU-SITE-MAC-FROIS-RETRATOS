@@ -327,6 +327,15 @@ p { font-size: clamp(0.95rem, 1.5vw, 1.05rem); color: var(--text-body); }
  .mosaic-final{grid-template-columns:repeat(3,1fr)}.mosaic-final img:nth-child(n+4){display:none}
 }
 img{height:auto}</style>
+<style>
+.aviso-aulas{max-width:680px;margin:2.5rem auto 1rem;padding:1.4rem 1.5rem;border:1px solid var(--gold);text-align:left;font-family:var(--font-body);font-size:0.92rem;line-height:1.7;color:var(--white);background:rgba(255,255,255,0.03);}
+.aviso-aulas h3{font-family:var(--font-display);font-size:1.3rem;font-weight:500;color:var(--gold-light);margin-bottom:0.7rem;}
+.aviso-aulas p{margin-top:0.45rem;}
+.modules-stat:last-child{border-right:none;}
+/* correção de largura no celular (o problema já existe na página no ar) */
+.bonus-divider-label{white-space:normal;text-align:center;max-width:70%;}
+@media (max-width:520px){.floating-cta{white-space:normal;width:calc(100% - 2rem);left:1rem;transform:translateY(160px);}.floating-cta.visible{transform:translateY(0);}.floating-cta a{flex-wrap:wrap;justify-content:center;text-align:center;gap:.3rem .8rem;padding:.8rem 1rem;}.floating-cta-price{border-left:none;padding-left:0;}}
+</style>
 </head>
 <body>
 <!-- BOTÃO FLUTUANTE -->
@@ -403,7 +412,7 @@ img{height:auto}</style>
 <div class="inline-cta">
   <p class="inline-cta-text">Pronto para construir a carreira que o seu talento merece?</p>
   <a href="https://go.hotmart.com/I106036177H" target="_blank" rel="noopener" class="btn-cta">Quero começar agora →</a>
-  <p class="price-hint">⚡ Preço de lançamento: <strong>R$ 247</strong>. Sobe para R$ 297 em breve</p>
+  <p class="price-hint">⚡ <strong>R$ 247</strong> até 02/02/2027. A partir de 03/02/2027, R$ 297.</p>
 </div>
 <!-- ═══ BLOCO 03 — PROBLEMA REAL ═══ -->
 <section class="problem-section">
@@ -448,15 +457,18 @@ img{height:auto}</style>
   <div class="blame-inner fade-in">
     <div class="section-label">a revelação</div>
     <div class="blame-title">A culpa não é sua.</div>
-    <p>A maioria dos cursos de fotografia ensina câmera. Ensina lente. Ensina luz. Ensina edição.</p>
-    <p style="margin-top:1rem;">Nenhum deles te ensina como construir um negócio que sustenta e cresce.</p>
-    <ul class="blame-list" style="margin-top:2rem;">
-      <li>Ninguém te ensina como precificar com base no valor que você entrega</li>
-      <li>Ninguém te ensina como conduzir uma conversa de venda sem parecer que está implorando</li>
-      <li>Ninguém te ensina como posicionar o portfólio para atrair o cliente que enxerga valor antes de perguntar o preço</li>
-      <li>Ninguém te ensina a pensar como empresário, não só como fotógrafo</li>
+    <div>
+    <p>Câmera, lente, luz e edição fazem a foto. Mas é o negócio que faz a foto pagar as suas contas.</p>
+    <p style="margin-top:1rem;">É essa a parte que quase ninguém te mostrou com calma.</p>
+    <p style="margin-top:2rem;"><strong>Aqui você vai aprender:</strong></p>
+    <ul class="blame-list" style="margin-top:1rem;">
+      <li>Como precificar com base no valor que você entrega</li>
+      <li>Como conduzir uma conversa de venda sem parecer que está implorando</li>
+      <li>Como posicionar o portfólio para atrair o cliente que enxerga valor antes de perguntar o preço</li>
+      <li>Como pensar como empresário, não só como fotógrafo</li>
     </ul>
-    <div class="blame-conclusion">O fotógrafo que cobra bem não é mais talentoso que você.<br>Ele simplesmente aprendeu o que a maioria dos cursos nunca ensina.</div>
+    <div class="blame-conclusion">O fotógrafo que cobra bem não precisa ser mais talentoso que você.<br>Ele aprendeu a cuidar do talento e também do negócio.</div>
+    </div>
   </div>
 </section>
 <!-- CTA 02 -->
@@ -542,17 +554,21 @@ img{height:auto}</style>
     </div>
     <div class="modules-total fade-in">
       <div class="modules-stat"><span class="num">13</span><span class="label">Módulos</span></div>
-      <div class="modules-stat"><span class="num">95+</span><span class="label">Aulas</span></div>
+      <div class="modules-stat"><span class="num">98</span><span class="label">Aulas</span></div>
       <div class="modules-stat"><span class="num">9</span><span class="label">Bônus</span></div>
-      <div class="modules-stat"><span class="num">∞</span><span class="label">Acesso</span></div>
     </div>
+<div class="aviso-aulas">
+  <h3>Bônus 4: a aula especial completa, da prospecção à entrega</h3>
+  <p>Você acompanha desde o começo um atendimento real: como eu faço a venda, o onboarding, o acompanhamento do cliente, o ensaio de retratos, a edição e a entrega personalizada, com a foto finalizada.</p>
+  <p><strong>Chega até 31/03/2027</strong>, na sua área de membros, sem custo extra.</p>
+</div>
   </div>
 </section>
 <!-- CTA 04 -->
 <div class="inline-cta">
-  <p class="inline-cta-text">13 módulos. 95+ aulas. 9 bônus. Tudo que você precisa para cobrar o que o seu trabalho vale.</p>
+  <p class="inline-cta-text">13 módulos. <span>98 aulas</span>. 9 bônus. Tudo que você precisa para cobrar o que o seu trabalho vale.</p>
   <a href="https://go.hotmart.com/I106036177H" target="_blank" rel="noopener" class="btn-cta">Quero acesso completo →</a>
-  <p class="price-hint">⚡ Preço de lançamento: <strong>R$ 247</strong>. Sobe para R$ 297 em breve</p>
+  <p class="price-hint">⚡ <strong>R$ 247</strong> até 02/02/2027. A partir de 03/02/2027, R$ 297.</p>
 </div>
 <!-- ═══ BLOCO 09 — PARA QUEM É ═══ -->
 <section class="ba-section">
@@ -598,8 +614,8 @@ img{height:auto}</style>
 <!-- ═══ BLOCO 10 — PROVA SOCIAL ═══ -->
 <section class="social-proof">
   <div class="container-wide">
-    <div class="section-label" style="justify-content:center; margin-bottom:1rem;">resultados reais</div>
-    <h2>O que dizem os alunos:</h2>
+    <div><h2>Quem aprendeu comigo antes deste curso</h2>
+    <p style="max-width:640px;margin:1rem auto 0;text-align:center;">Antes de o curso existir, ensinei do zero, em aulas presenciais e online. Foi desse acompanhamento que nasceu o Retratos que Vendem.</p></div>
     <div class="divider"></div>
     <div class="testimonials-grid fade-in">
       <div class="testimonial-card">
@@ -615,7 +631,7 @@ img{height:auto}</style>
         <div class="testimonial-author"><div class="author-avatar">J</div><div><span class="author-name">Jamyle Borges</span><span class="author-location">Florianópolis, SC</span></div></div>
       </div>
     </div>
-    <p class="testimonials-note">Resultados reais de alunos reais. Cada história é única. Os seus resultados dependem da sua dedicação e contexto.</p>
+    <p class="testimonials-note">Estes relatos são de mentorias que acompanhei, presenciais e online, e não deste curso gravado. Cada mentorado evolui conforme a sua entrega, o seu comprometimento e a sua dedicação. O progresso depende de você fazer 100% da parte que lhe cabe, e isso vale para tudo na vida. Não há garantia de ganhos.</p>
   </div>
 </section>
 <!-- ═══ BLOCO 11 — BÔNUS ═══ -->
@@ -627,11 +643,11 @@ img{height:auto}</style>
     <div class="bonus-list fade-in">
       <div class="bonus-item"><div class="bonus-number">01</div><div class="bonus-content"><h3>Guia Completo de Poses</h3><p>Referência de campo com poses por perfil: corporativo, feminino, masculino, casal e família. Para levar no celular durante os ensaios.</p></div><div class="bonus-value">R$ 147</div></div>
       <div class="bonus-item"><div class="bonus-number">02</div><div class="bonus-content"><h3>A Sessão Perfeita: Checklist Completo</h3><p>6 listas específicas por tipo de ensaio + checklist pós-sessão. Nunca mais vai faltar nada em campo.</p></div><div class="bonus-value">R$ 67</div></div>
-      <div class="bonus-item"><div class="bonus-number">03</div><div class="bonus-content"><h3>Contrato Fotográfico Profissional</h3><p>Contrato completo com todas as cláusulas essenciais, LGPD inclusa. Pronto para personalizar e usar na próxima sessão.</p></div><div class="bonus-value">R$ 297</div></div>
-      <div class="bonus-item"><div class="bonus-number">04</div><div class="bonus-content"><h3>Aula Especial: Seu Primeiro Ensaio Pago</h3><p>Guia completo do zero à entrega, da conversa inicial ao depoimento do cliente. Para que o seu primeiro ensaio pago seja memorável.</p></div><div class="bonus-value">R$ 297</div></div>
+      <div class="bonus-item"><div class="bonus-number">03</div><div class="bonus-content"><h3>Contrato Fotográfico Profissional</h3><p><span>Modelo de contrato elaborado com apoio de advogada, com cláusulas essenciais e LGPD. É um ponto de partida: adapte ao seu caso e valide com um advogado antes de usar.</span></p></div><div class="bonus-value">R$ 297</div></div>
+      <div class="bonus-item"><div class="bonus-number">04</div><div class="bonus-content"><h3>Aula Especial: Seu Primeiro Ensaio Pago</h3><p>A aula especial completa, da prospecção à entrega. Você acompanha desde o começo um atendimento real: como eu faço a venda, o onboarding, o acompanhamento do cliente, o ensaio de retratos, a edição e a entrega personalizada, com a foto finalizada. Chega até 31/03/2027.</p></div><div class="bonus-value">R$ 297</div></div>
       <div class="bonus-item"><div class="bonus-number">05</div><div class="bonus-content"><h3>Apostila Completa do Curso</h3><p>Todo o conteúdo dos 13 módulos resumido em um único documento de referência. Para revisão rápida a qualquer momento.</p></div><div class="bonus-value">R$ 97</div></div>
-      <div class="bonus-divider"><span class="bonus-divider-label">Super Bônus exclusivos deste lançamento</span></div>
-      <div class="super-bonus-intro"><p>Estes quatro materiais foram criados para ir além do curso. São ferramentas de trabalho <strong>para você usar em campo, no orçamento e no set</strong>. Não existem em nenhum outro curso de fotografia no Brasil neste formato.</p></div>
+      <div class="bonus-divider"><span class="bonus-divider-label"><span>Super bônus de lançamento: ferramentas de trabalho</span></span></div>
+      <div class="super-bonus-intro"><p><span><strong>Incluídos para quem comprar até 02/02/2027.</strong></span> Estes quatro materiais foram criados para ir além do curso. São ferramentas de trabalho <strong>para você usar em campo, no orçamento e no set</strong>.</p></div>
       <div class="bonus-item super"><div class="bonus-number">06</div><div class="bonus-content"><h3>Calculadora de Preço Real</h3><p>Planilha com três abas integradas: Calculadora de Preço, Comparativo de Pacotes e Simulador Anual. Você insere seus custos reais e recebe o preço justo para cobrar. Sem achismo, sem tabela copiada do vizinho.</p></div><div class="bonus-value">R$ 147</div></div>
       <div class="bonus-item super"><div class="bonus-number">07</div><div class="bonus-content"><h3>Guia de Equipamentos por Orçamento</h3><p>Preços reais de 2026, três faixas de investimento, tabelas comparativas Canon × Nikon × Sony, flash, modificadores e três kits completos prontos para montar. Chega de pesquisar em fórum e sair mais confuso.</p></div><div class="bonus-value">R$ 147</div></div>
       <div class="bonus-item super"><div class="bonus-number">08</div><div class="bonus-content"><h3>Roteiro de Briefing Profissional</h3><p>Documento editável com oito seções estruturadas, checklist duplo fotógrafo/cliente e área de assinatura. Profissionaliza o atendimento desde o primeiro contato e elimina retrabalho antes de cada sessão.</p></div><div class="bonus-value">R$ 97</div></div>
@@ -657,26 +673,31 @@ img{height:auto}</style>
     <p>O investimento neste curso não é um gasto. É a decisão de parar de deixar dinheiro na mesa.</p>
   </div>
   <div class="offer-box fade-in">
-    <div class="section-label" style="justify-content:center; margin-bottom:1.5rem;">você recebe hoje</div>
+    <div class="section-label" style="justify-content:center; margin-bottom:1.5rem;"><span>o que você recebe</span></div>
     <ul class="offer-includes">
       <li>Retratos que Vendem 13 módulos completos</li>
-      <li>95+ aulas com método e direção</li>
+      <li>98 aulas com método e direção</li>
       <li>Bônus 01 Guia Completo de Poses (R$ 147)</li>
       <li>Bônus 02 A Sessão Perfeita: Checklist (R$ 67)</li>
       <li>Bônus 03 Contrato Fotográfico Profissional (R$ 297)</li>
-      <li>Bônus 04 Aula Especial: Seu Primeiro Ensaio Pago (R$ 297)</li>
+      <li>Bônus 04 Aula Especial: Seu Primeiro Ensaio Pago (R$ 297), até 31/03/2027</li>
       <li>Bônus 05 Apostila Completa do Curso (R$ 97)</li>
       <li class="super-item">Super Bônus 06 Calculadora de Preço Real (R$ 147)</li>
       <li class="super-item">Super Bônus 07 Guia de Equipamentos por Orçamento (R$ 147)</li>
       <li class="super-item">Super Bônus 08 Roteiro de Briefing Profissional (R$ 97)</li>
       <li class="super-item">Super Bônus 09 Guia de Esquemas de Luz (R$ 247)</li>
-      <li>Acesso imediato e completo à plataforma</li>
+      <li>Acesso imediato à plataforma</li>
     </ul>
+<div class="aviso-aulas">
+  <h3>Bônus 4: a aula especial completa, da prospecção à entrega</h3>
+  <p>Você acompanha desde o começo um atendimento real: como eu faço a venda, o onboarding, o acompanhamento do cliente, o ensaio de retratos, a edição e a entrega personalizada, com a foto finalizada.</p>
+  <p><strong>Chega até 31/03/2027</strong>, na sua área de membros, sem custo extra.</p>
+</div>
     <div class="price-divider"></div>
     <div class="price-display">
       <span class="price-label" style="color:var(--gold); letter-spacing:0.25em;">⚡ Preço de Lançamento</span>
       <div style="font-family:var(--font-body); font-size:0.78rem; color:var(--text-muted); margin-bottom:1.2rem; letter-spacing:0.05em;">
-        Após o lançamento: <span style="text-decoration:line-through; color:rgba(255,255,255,0.3);">R$ 297,00</span>
+        <span>A partir de 03/02/2027: R$ 297,00</span>
       </div>
       <div class="price-installment">
         <span class="price-times">12x de</span>
@@ -715,12 +736,12 @@ img{height:auto}</style>
     <h2>Perguntas frequentes</h2>
     <div class="divider"></div>
     <div class="faq-list fade-in">
-      <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Preciso ter equipamento profissional para fazer o curso?<span class="faq-icon">+</span></button><div class="faq-answer"><p>Não. O curso foi desenvolvido para ser aplicado com qualquer câmera, inclusive com celular. No Módulo 3 você aprende exatamente o que importa no equipamento e o que é mito de mercado.</p></div></div>
+      <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Preciso ter equipamento profissional para fazer o curso?<span class="faq-icon">+</span></button><div class="faq-answer"><p>Não. Você pode aplicar o curso com a câmera que tiver, inclusive o celular. Há uma aula dedicada a fotos profissionais com celular, e regras de composição como a regra dos terços e a proporção áurea valem para qualquer câmera. No Módulo 3 você aprende o que importa no equipamento e o que é mito.</p></div></div>
       <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Sou iniciante. Este curso é para mim?<span class="faq-icon">+</span></button><div class="faq-answer"><p>Sim. O curso começa do zero e avança progressivamente. Se você está começando, vai aprender do jeito certo desde o início sem vícios e sem o processo doloroso de desaprender erros.</p></div></div>
-      <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Já fotografo há anos. Vou aprender algo novo?<span class="faq-icon">+</span></button><div class="faq-answer"><p>Sim. Os módulos de precificação, vendas, posicionamento e captação de clientes são exatamente o que fotógrafos experientes raramente aprendem em outros cursos. Muitos alunos veteranos relatam que foi nessa parte que a carreira mudou.</p></div></div>
+      <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Já fotografo há anos. Vou aprender algo novo?<span class="faq-icon">+</span></button><div class="faq-answer"><p>Sim. Nos módulos de precificação, vendas, posicionamento e captação você trabalha o lado que transforma boas fotos em carreira: quanto cobrar, como apresentar o seu preço, como atrair o cliente certo e como fazer esse cliente voltar.</p></div></div>
       <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Por quanto tempo tenho acesso ao curso?<span class="faq-icon">+</span></button><div class="faq-answer"><p>Acesso completo enquanto o produto estiver ativo na plataforma. Você pode assistir no seu ritmo, rever aulas quantas vezes quiser e acessar de qualquer dispositivo.</p></div></div>
       <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Como funciona a garantia?<span class="faq-icon">+</span></button><div class="faq-answer"><p>Você tem 7 dias após a compra para solicitar o reembolso integral, sem nenhuma justificativa. Basta enviar um e-mail para o suporte e processamos a devolução completa.</p></div></div>
-      <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Quando recebo acesso após a compra?<span class="faq-icon">+</span></button><div class="faq-answer"><p>O acesso é imediato. Assim que o pagamento for confirmado, você recebe as credenciais de acesso diretamente no e-mail cadastrado.</p></div></div>
+      <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Quando recebo acesso após a compra?<span class="faq-icon">+</span></button><div class="faq-answer"><p>O acesso é imediato. Assim que o pagamento for confirmado, você recebe as credenciais de acesso diretamente no e-mail cadastrado. <span>O Bônus 4 chega até 31/03/2027.</span></p></div></div>
     </div>
   </div>
 </section>
@@ -739,7 +760,7 @@ img{height:auto}</style>
     <div class="divider"></div>
     <p>Você pode continuar fazendo fotos extraordinárias e cobrando um valor que não representa o que você entrega.</p>
     <p style="margin-top:1rem;">Ou você pode decidir hoje que o seu talento merece uma carreira à altura.</p>
-    <p style="margin-top:1rem; font-family:var(--font-display); font-style:italic; color:var(--gold-light); font-size:1.1rem;">Fotógrafos que cobram bem não são mais talentosos que você.<br>Eles simplesmente aprenderam o que está aqui.</p>
+    <p style="margin-top:1rem; font-family:var(--font-display); font-style:italic; color:var(--gold-light); font-size:1.1rem;"><span>Talento você já está construindo.<br>Agora é hora de construir o valor dele.</span></p>
     <div class="ornament" style="margin:2.5rem 0;">❖ ❖ ❖</div>
     <a href="https://go.hotmart.com/I106036177H" target="_blank" rel="noopener" class="btn-cta btn-cta-large">Quero cobrar o que meu trabalho vale →</a>
     <div class="security-badges" style="margin-top:1.5rem; justify-content:center;">
