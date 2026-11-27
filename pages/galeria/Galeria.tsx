@@ -9,11 +9,12 @@ import { LINK_AVALIACAO_GOOGLE } from '../../components/AvalieGoogle';
 import { codigoPedido } from '../../lib/pedido';
 import type { OpcaoCartao } from '../../lib/cartao';
 import { PagamentoAsaas } from './PagamentoAsaas';
+import { Despedida } from './Despedida';
 import { trilha } from './trilha';
 import { Produtos, Carrinho } from './Produtos';
 import './galeria.css';
 
-type Etapa = 'abertura' | 'escolha' | 'produtos' | 'pedido' | 'confirmado';
+type Etapa = 'abertura' | 'escolha' | 'produtos' | 'pedido' | 'despedida' | 'confirmado';
 
 // Galeria aberta nesta tela (uma por vez). Definidas pelo componente principal antes de desenhar as etapas.
 let g: DadosGaleria = DADOS_DEMO;
@@ -275,7 +276,7 @@ const montarItens = (escolhidas: string[], carrinho: Carrinho): ItemPedido[] => 
   return itens;
 };
 
-const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: (itens: ItemPedido[], aprovado?: boolean) => void; voltar: () => void }> = ({ itensLocais, carrinho, onPago, voltar }) => {
+const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: (itens: ItemPedido[], aprovado?: boolean) => void; voltar: () => void; onFinalizar: (codigo: string, total: number) => void }> = ({ itensLocais, carrinho, onPago, voltar, onFinalizar }) => {
   const [forma, setForma] = useState<'pix' | 'cartao'>('pix');
   const [cobrancaNaTela, setCobrancaNaTela] = useState(false); // com o QR ou o cartão abertos, some a escolha do alto
   // Na galeria real o pedido (itens, total e código do Pix) é montado pelo SERVIDOR; no demo, aqui mesmo.
@@ -349,9 +350,11 @@ const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: 
                   onTrocar={cartao?.length ? () => setForma((f) => (f === 'pix' ? 'cartao' : 'pix')) : undefined} />
               ) : g.real ? (
                 <div className="text-center py-6">
-                  <p className="text-zinc-300 text-sm leading-relaxed">O pagamento pelo site está indisponível no momento. Sua seleção está salva: fale comigo para concluir.</p>
+                  <p className="text-zinc-300 text-sm leading-relaxed">O pagamento pelo site está indisponível no momento. Sua seleção está salva: fale comigo agora ou clique em Finalizar, que eu entro em contato.</p>
                   <a href={`https://wa.me/5548996231894?text=${encodeURIComponent(`Olá, Mac! Quero pagar o pedido ${codigo}.`)}`} target="_blank" rel="noopener noreferrer"
                     className="mt-8 inline-flex items-center gap-2 bg-white text-black px-8 py-4 text-[11px] font-semibold uppercase tracking-[0.3em] hover:bg-[#f0cf86]"><MessageCircle size={14} /> Falar com o Mac</a>
+                  <button onClick={() => onFinalizar(codigo, total)}
+                    className="mt-4 mx-auto block border border-zinc-700 px-10 py-4 text-[11px] font-semibold uppercase tracking-[0.3em] text-zinc-200 hover:border-[#d4a54a] hover:text-[#f0cf86]">Finalizar</button>
                 </div>
               ) : (
                 <div className="text-center py-6">
@@ -451,6 +454,7 @@ export const Galeria: React.FC = () => {
   const [carrinho, setCarrinho] = useState<Carrinho>({});
   const [itensFinais, setItensFinais] = useState<ItemPedido[] | null>(null);
   const [aprovado, setAprovado] = useState(false);
+  const [pendente, setPendente] = useState({ codigo: '', total: 0 });
 
   const carregar = useCallback(async () => {
     if (slug === 'demo') { g = DADOS_DEMO; FOTOS = FOTOS_DEMO; setEstado('pronta'); return; }
@@ -525,14 +529,18 @@ export const Galeria: React.FC = () => {
   return (
     <div className="gal">
       {etapa === 'abertura' && <Abertura capa={capa} onFim={() => irPara('escolha')} />}
-      {etapa !== 'abertura' && etapa !== 'confirmado' && <Topo etapa={etapa} irPara={irPara} />}
+      {etapa !== 'abertura' && etapa !== 'despedida' && etapa !== 'confirmado' && <Topo etapa={etapa} irPara={irPara} />}
       {etapa === 'escolha' && <Escolha escolhidas={escolhidas} alternar={alternar} onContinuar={() => irPara('produtos')} />}
       {etapa === 'produtos' && (
         <Produtos destaque={destaque} escolhidas={fotosEscolhidas} todas={FOTOS} cliente={g.cliente} carrinho={carrinho} setCarrinho={setCarrinho} onContinuar={() => irPara('pedido')} />
       )}
       {etapa === 'pedido' && (
         <Pedido itensLocais={itensLocais} carrinho={carrinho} voltar={() => irPara('produtos')}
+          onFinalizar={(codigo, total) => { setPendente({ codigo, total }); trilha.climax(); irPara('despedida'); }}
           onPago={(itens, pagoAprovado) => { setAprovado(!!pagoAprovado); setItensFinais(itens); trilha.climax(); irPara('confirmado'); }} />
+      )}
+      {etapa === 'despedida' && (
+        <Despedida cliente={g.cliente} foto={destaque} codigo={pendente.codigo} total={brl(pendente.total)} onVoltar={() => irPara('pedido')} />
       )}
       {etapa === 'confirmado' && <Confirmado capa={destaque} itens={itensFinais ?? itensLocais} aprovado={aprovado} />}
     </div>

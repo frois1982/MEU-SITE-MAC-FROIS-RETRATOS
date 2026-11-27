@@ -135,6 +135,16 @@
 .cartao-prod { border: 1px solid #262626; transition: border-color .4s, background .4s; }
 .cartao-prod.ativo { border-color: var(--ouro); background: rgba(212,165,74,.06); }
 
+/* ——— Despedida: retrato do cliente em destaque ——— */
+.despedida-fundo { position: absolute; inset: -60px; background-size: cover; background-position: center 25%; filter: blur(40px) brightness(.28); }
+.despedida-quadro { position: relative; height: 62svh; overflow: hidden; -webkit-mask-image: linear-gradient(#000 68%, transparent); mask-image: linear-gradient(#000 68%, transparent); animation: despedida-entra 1.8s cubic-bezier(.2,.7,.2,1) both; }
+.despedida-quadro img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
+@media (min-width: 768px) {
+  .despedida-quadro { height: auto; overflow: visible; justify-self: end; -webkit-mask-image: none; mask-image: none; }
+  .despedida-quadro img { width: auto; height: auto; max-width: 100%; max-height: 84svh; border: 1px solid rgba(212,165,74,.35); box-shadow: 0 40px 90px rgba(0,0,0,.7); }
+}
+@keyframes despedida-entra { from { opacity: 0; transform: scale(1.05); } }
+
 /* ——— Confirmação ——— */
 .brilhos i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: var(--ouro-claro); box-shadow: 0 0 10px var(--ouro); opacity: 0; animation: brilho 4s ease-in infinite; }
 @keyframes brilho { 0% { opacity: 0; transform: translateY(0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-60vh) scale(1.2); } }
