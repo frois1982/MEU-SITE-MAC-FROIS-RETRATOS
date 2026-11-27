@@ -5,6 +5,8 @@ import {
 } from '../servidor/base.js';
 import { enviarEmailGaleria, emailConfigurado } from '../servidor/email.js';
 import { sincronizarCobranca, descartarCobranca } from '../servidor/pagamentos.js';
+import { asaasConfigurado } from '../servidor/asaas.js';
+import { acharCliente, clienteDaGaleria, dadosCliente } from '../servidor/clientes.js';
 import { randomBytes } from 'node:crypto';
 
 export const config = { runtime: 'nodejs' };
@@ -86,10 +88,93 @@ export default async function handler(req: any, res: any) {
     if (corpo.senha) registro.senha_hash = hashSenha(String(corpo.senha));
     const { data, error } = await banco.from('galerias').insert(registro).select('id, slug').single();
     if (error) return erro(res, 500, error.message);
+    // Toda galeria nova entra no cadastro de clientes. Se isso falhar, a galeria continua criada.
+    try {
+      const clienteId = await clienteDaGaleria(String(corpo.cliente_id || ''), { nome, email: corpo.cliente_email, whatsapp: corpo.cliente_whatsapp });
+      await banco.from('galerias').update({ cliente_id: clienteId }).eq('id', data.id);
+    } catch (e: any) { console.error('[clientes]', e.message); }
     return res.status(200).json(data);
   }
 
+  // ——— Cadastro de clientes ———
+  if (acao === 'clientes') {
+    const [c, g] = await Promise.all([
+      banco.from('clientes').select('*').order('nome'),
+      banco.from('galerias').select('id, titulo, status, cliente_id, criada_em').order('criada_em', { ascending: false }),
+    ]);
+    const falha = c.error || g.error;
+    if (falha) return erro(res, 500, falha.message);
+    return res.status(200).json({
+      clientes: (c.data || []).map((x: any) => ({ ...x, galerias: (g.data || []).filter((y: any) => y.cliente_id === x.id) })),
+      semCadastro: (g.data || []).filter((y: any) => !y.cliente_id).length,
+    });
+  }
+
+  if (acao === 'cliente_salvar') {
+    if (req.method !== 'POST') return erro(res, 405, 'Use POST.');
+    const campos = dadosCliente(corpo);
+    if (!campos.nome) return erro(res, 400, 'Informe o nome do cliente.');
+    const clienteId = String(corpo.id || '');
+    try {
+      const repetido = await acharCliente(campos, clienteId);
+      if (repetido) return erro(res, 409, `Esse e-mail ou WhatsApp já está no cadastro de ${repetido.nome}.`);
+    } catch (e: any) { return erro(res, 500, e.message); }
+    const { error } = clienteId
+      ? await banco.from('clientes').update(campos).eq('id', clienteId)
+      : await banco.from('clientes').insert(campos);
+    if (error) return erro(res, 500, error.message);
+    return res.status(200).json({ ok: true });
+  }
+
+  if (acao === 'cliente_apagar') {
+    if (req.method !== 'POST') return erro(res, 405, 'Use POST.');
+    // As galerias do cliente continuam existindo, só deixam de apontar para o cadastro.
+    const { error } = await banco.from('clientes').delete().eq('id', String(corpo.id || ''));
+    if (error) return erro(res, 500, error.message);
+    return res.status(200).json({ ok: true });
+  }
+
+  // Cadastra os clientes das galerias criadas antes do cadastro existir.
+  if (acao === 'cliente_importar') {
+    if (req.method !== 'POST') return erro(res, 405, 'Use POST.');
+    const { data, error } = await banco.from('galerias').select('id, cliente_nome, cliente_email, cliente_whatsapp').is('cliente_id', null);
+    if (error) return erro(res, 500, error.message);
+    try {
+      for (const g of data || []) {
+        const clienteId = await clienteDaGaleria('', { nome: g.cliente_nome, email: g.cliente_email, whatsapp: g.cliente_whatsapp });
+        await banco.from('galerias').update({ cliente_id: clienteId }).eq('id', g.id);
+      }
+    } catch (e: any) { return erro(res, 500, e.message); }
+    return res.status(200).json({ ok: true });
+  }
+
   const id = String(corpo.id || req.query.id || '');
+
+  // Apaga a galeria de vez: fotos, seleção e pedidos. O cadastro do cliente fica.
+  if (acao === 'apagar_galeria') {
+    if (req.method !== 'POST') return erro(res, 405, 'Use POST.');
+    if (corpo.confirmacao !== 'APAGAR') return erro(res, 400, 'Digite APAGAR para confirmar.');
+    const [f, p] = await Promise.all([
+      banco.from('fotos').select('arquivo').eq('galeria_id', id),
+      banco.from('pedidos').select('*').eq('galeria_id', id).eq('status', 'aguardando_pagamento'),
+    ]);
+    const falha = f.error || p.error;
+    if (falha) return erro(res, 500, falha.message);
+    // Cobrança em aberto é cancelada antes, para ninguém pagar uma galeria que não existe mais.
+    for (const pedido of p.data || []) {
+      if (!pedido.asaas_id) continue;
+      if (!asaasConfigurado()) return erro(res, 409, 'Há uma cobrança em aberto no Asaas e ele não está configurado aqui. Arquive a galeria por enquanto.');
+      try {
+        if (!(await descartarCobranca(pedido))) return erro(res, 409, 'Um pedido desta galeria acabou de ser pago. Confira antes de apagar.');
+      } catch (e: any) { return erro(res, 502, e.message); }
+    }
+    const { error } = await banco.from('galerias').delete().eq('id', id);
+    if (error) return erro(res, 500, error.message);
+    try {
+      await apagarArquivos((f.data || []).flatMap((x) => [chaveFoto(id, 'p', x.arquivo), chaveFoto(id, 'm', x.arquivo)]));
+    } catch (e: any) { console.error('[apagar_galeria] fotos não removidas', id, e.message); }
+    return res.status(200).json({ ok: true });
+  }
 
   if (acao === 'detalhe') {
     const { data: g, error } = await banco.from('galerias').select('*').eq('id', id).single();
@@ -173,6 +258,7 @@ export default async function handler(req: any, res: any) {
     const permitidos = ['titulo', 'prazo', 'data_sessao', 'fotos_contratadas', 'status', 'capa_foto_id', 'cliente_email', 'cliente_whatsapp'];
     const campos: Record<string, unknown> = {};
     for (const k of permitidos) if (k in corpo) campos[k] = corpo[k];
+    for (const k of ['prazo', 'data_sessao']) if (campos[k] === '') campos[k] = null; // data apagada no painel
     if ('senha' in corpo) campos.senha_hash = corpo.senha ? hashSenha(String(corpo.senha)) : null;
     if (!Object.keys(campos).length) return erro(res, 400, 'Nada para atualizar.');
     const { error } = await banco.from('galerias').update(campos).eq('id', id);

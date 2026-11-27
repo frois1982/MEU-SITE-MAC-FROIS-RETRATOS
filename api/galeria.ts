@@ -2,6 +2,7 @@
 import { db, linkLeitura, chaveFoto, criarSessao, lerSessao, cookie, conferirSenha, erro } from '../servidor/base.js';
 import { calcularPedido } from '../servidor/precos.js';
 import { codigoPedido } from '../lib/pedido.js';
+import { avisarSelecao } from '../servidor/avisos.js';
 import { opcoesCartao, documentoValido } from '../lib/cartao.js';
 import { asaasConfigurado, taxasCartao, criarCobranca, cancelarCobranca, qrPix } from '../servidor/asaas.js';
 import { sincronizarCobranca, descartarCobranca } from '../servidor/pagamentos.js';
@@ -182,6 +183,8 @@ export default async function handler(req: any, res: any) {
       if (outro) return responder(outro);
     }
     if (error) return erro(res, 500, error.message);
+    // Sem pagamento pelo site, o Mac precisa saber logo que o cliente chegou ao fim da escolha.
+    if (total > 0 && !asaasConfigurado()) await avisarSelecao(g.id, 'falta_pagar');
     return responder(p);
   }
 
@@ -232,7 +235,9 @@ export default async function handler(req: any, res: any) {
     if (!p) return erro(res, 404, 'Pedido não encontrado.');
     // Só um pedido pago (ou sem custo) fecha a seleção.
     if (p.status !== 'pago') return erro(res, 409, 'O pagamento ainda não foi confirmado.');
-    await banco.from('galerias').update({ status: 'selecao_finalizada' }).eq('id', g.id);
+    const { data: fechou } = await banco.from('galerias').update({ status: 'selecao_finalizada' })
+      .eq('id', g.id).in('status', ['rascunho', 'enviada']).select('id');
+    if (fechou?.length) await avisarSelecao(g.id, 'concluida');
     return res.status(200).json({ ok: true });
   }
 

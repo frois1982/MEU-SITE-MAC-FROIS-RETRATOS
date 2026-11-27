@@ -1,6 +1,7 @@
 // Estado do pagamento no Asaas, Pix ou cartão (usado pela galeria, pelo painel e pelo aviso automático do Asaas).
 import { db } from './base.js';
 import { asaasConfigurado, cobrancaPaga, cancelarCobranca } from './asaas.js';
+import { avisarSelecao } from './avisos.js';
 
 /** Confere no Asaas; se foi pago, marca o pedido e fecha a seleção. Devolve true se o pedido está pago. */
 export const sincronizarCobranca = async (pedido: any): Promise<boolean> => {
@@ -12,7 +13,10 @@ export const sincronizarCobranca = async (pedido: any): Promise<boolean> => {
     .update({ status: 'pago', pago_em: new Date().toISOString() })
     .eq('id', pedido.id).eq('status', 'aguardando_pagamento');
   if (error) throw new Error(error.message);
-  await banco.from('galerias').update({ status: 'selecao_finalizada' }).eq('id', pedido.galeria_id).eq('status', 'enviada');
+  // Só quem de fato fechou a seleção avisa (a tela do cliente e o webhook podem chegar juntos).
+  const { data: fechou } = await banco.from('galerias').update({ status: 'selecao_finalizada' })
+    .eq('id', pedido.galeria_id).eq('status', 'enviada').select('id');
+  if (fechou?.length) await avisarSelecao(pedido.galeria_id, 'concluida');
   return true;
 };
 

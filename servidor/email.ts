@@ -49,3 +49,36 @@ export const enviarEmailGaleria = async (dados: {
   });
   if (!r.ok) throw new Error(`Brevo recusou o envio (${r.status}): ${(await r.text()).slice(0, 200)}`);
 };
+
+/** Aviso para o próprio estúdio (por padrão, contato@macfrois.com.br; dá para trocar com AVISO_EMAIL). */
+export const enviarAvisoEstudio = async (d: {
+  situacao: 'concluida' | 'falta_pagar'; cliente: string; titulo: string; escolhidas: number; contratadas: number; total: number; link: string;
+}) => {
+  const chave = process.env.BREVO_API_KEY;
+  if (!chave) throw new Error('E-mail não configurado (BREVO_API_KEY).');
+  const concluida = d.situacao === 'concluida';
+  const valor = d.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const assunto = concluida ? `${d.cliente} terminou a seleção` : `${d.cliente} escolheu as fotos (falta pagar)`;
+  const linhas = [
+    `${d.cliente} escolheu ${d.escolhidas} foto(s) em "${d.titulo}" (pacote com ${d.contratadas}).`,
+    d.total > 0 ? (concluida ? `Pedido de ${valor} pago.` : `Pedido de ${valor} ainda sem pagamento confirmado.`) : 'Sem valor extra a pagar.',
+  ];
+  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;padding:32px 16px;background:#0a0a0a;font-family:Arial,sans-serif;color:#e8e5e0;text-align:center">
+<p style="font-size:12px;letter-spacing:4px;color:#d4a54a;text-transform:uppercase">Estúdio Mac Frois</p>
+<h1 style="font:italic 30px Georgia,serif;color:#fff">${esc(assunto)}</h1>
+<p style="font-size:15px;line-height:1.7;color:#cfcac2">${linhas.map(esc).join('<br>')}</p>
+<p style="margin-top:28px"><a href="${esc(d.link)}" style="display:inline-block;background:#d4a54a;color:#000;text-decoration:none;font-weight:bold;font-size:13px;letter-spacing:2px;text-transform:uppercase;padding:16px 28px">Abrir no painel</a></p>
+</body></html>`;
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': chave, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      sender: { name: 'Galerias Mac Frois', email: process.env.BREVO_SENDER_EMAIL ?? 'contato@macfrois.com.br' },
+      to: [{ email: process.env.AVISO_EMAIL || process.env.BREVO_REPLY_TO || 'contato@macfrois.com.br' }],
+      subject: assunto,
+      htmlContent: html,
+      textContent: `${linhas.join('\n')}\n\nAbrir no painel: ${d.link}`,
+    }),
+  });
+  if (!r.ok) throw new Error(`Brevo recusou o aviso (${r.status}).`);
+};

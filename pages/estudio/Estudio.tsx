@@ -1,26 +1,20 @@
 // Painel do Mac: entrar, criar galerias, enviar as prévias da pré-curadoria, acompanhar seleções e pedidos.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Copy, ExternalLink, Loader2, LogOut, Plus, Trash2, Upload, X } from 'lucide-react';
-
-const api = async (acao: string, dados?: Record<string, unknown>, query = '') => {
-  const r = await fetch(`/api/estudio?acao=${acao}${query}`, {
-    method: dados ? 'POST' : 'GET',
-    headers: dados ? { 'content-type': 'application/json' } : undefined,
-    body: dados ? JSON.stringify(dados) : undefined,
-    credentials: 'same-origin',
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.erro || `Erro ${r.status}`), { status: r.status });
-  return j;
-};
+import { api, botao, botaoLinha, campo, linkWhats } from './comum';
+import { Clientes } from './Clientes';
+import { EditarPrazo, AtalhosPrazo } from './Prazo';
+import { Enviada } from './Enviada';
+import './estudio.css';
 
 const brl = (v: number) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBR = (d?: string | null) => (d ? new Date(d + (d.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('pt-BR') : '—');
 const STATUS: Record<string, [string, string]> = {
   rascunho: ['Rascunho', 'text-zinc-400 border-zinc-700'],
-  enviada: ['Com o cliente', 'text-sky-300 border-sky-800'],
-  selecao_finalizada: ['Seleção recebida', 'text-amber-300 border-amber-700'],
+  enviada: ['Enviada · com o cliente', 'text-sky-300 border-sky-800'],
+  falta_pagar: ['Escolheu · falta pagar', 'text-amber-300 border-amber-700'],
+  selecao_finalizada: ['✓ Selecionado', 'text-black bg-[#f0cf86] border-[#f0cf86] font-semibold'],
   entregue: ['Entregue', 'text-emerald-300 border-emerald-800'],
   arquivada: ['Arquivada', 'text-zinc-500 border-zinc-800'],
 };
@@ -28,42 +22,77 @@ const Selo: React.FC<{ s: string }> = ({ s }) => {
   const [t, c] = STATUS[s] ?? [s, 'text-zinc-400 border-zinc-700'];
   return <span className={`inline-block border px-2 py-0.5 text-[10px] uppercase tracking-[0.15em] ${c}`}>{t}</span>;
 };
-const campo = 'w-full bg-zinc-950 border border-zinc-800 px-4 py-3 text-sm text-white focus:outline-none focus:border-[#d4a54a]';
-const botao = 'inline-flex items-center justify-center gap-2 bg-[#d4a54a] text-black px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.2em] hover:bg-[#f0cf86] disabled:opacity-40';
-const botaoLinha = 'inline-flex items-center justify-center gap-2 border border-zinc-700 text-zinc-200 px-4 py-2.5 text-[11px] uppercase tracking-[0.15em] hover:border-[#d4a54a] hover:text-white disabled:opacity-40';
-
 /* ——— Entrar ——— */
 const Entrar: React.FC<{ onOk: () => void }> = ({ onOk }) => {
   const [senha, setSenha] = useState('');
   const [msg, setMsg] = useState('');
   const [indo, setIndo] = useState(false);
   return (
-    <div className="min-h-screen grid place-items-center px-4">
-      <form className="w-full max-w-sm" onSubmit={async (e) => {
-        e.preventDefault(); setIndo(true); setMsg('');
-        try { await api('entrar', { senha }); onOk(); } catch (err: any) { setMsg(err.message); } finally { setIndo(false); }
-      }}>
-        <p className="font-serif text-2xl text-white">MAC <span className="text-[#d4a54a]">FROIS</span></p>
-        <p className="text-[10px] uppercase tracking-[0.4em] text-zinc-500 mt-2">Estúdio · painel de galerias</p>
-        <input type="password" autoFocus autoComplete="current-password" className={`${campo} mt-10`} placeholder="Senha do painel" value={senha} onChange={(e) => setSenha(e.target.value)} />
-        {msg && <p className="text-sm text-red-400 mt-3">{msg}</p>}
-        <button className={`${botao} w-full mt-4`} disabled={indo || !senha}>{indo ? <Loader2 size={14} className="animate-spin" /> : null} Entrar</button>
-      </form>
+    <div className="relative min-h-[100svh] overflow-hidden bg-black">
+      {/* Retrato em tela cheia: à direita no computador, ao fundo no celular */}
+      <div className="absolute inset-y-0 right-0 w-full md:w-[68%] bg-cover" style={{ backgroundImage: 'url(/sobre/mac-frois-1080.webp)', backgroundPosition: '50% 20%' }} aria-hidden="true" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/20 md:bg-gradient-to-r md:from-black md:from-30% md:via-black/60 md:via-50% md:to-transparent" />
+      <div className="relative min-h-[100svh] max-w-6xl mx-auto px-6 md:px-8 flex items-end md:items-center pb-14 md:pb-0">
+        <form className="w-full max-w-sm mx-auto md:mx-0" onSubmit={async (e) => {
+          e.preventDefault(); setIndo(true); setMsg('');
+          try { await api('entrar', { senha }); onOk(); } catch (err: any) { setMsg(err.message); } finally { setIndo(false); }
+        }}>
+          <p className="font-serif text-5xl md:text-6xl text-white leading-none">MAC <span className="text-[#d4a54a]">FROIS</span></p>
+          <p className="text-[10px] uppercase tracking-[0.45em] text-zinc-400 mt-4">Estúdio de Retratos</p>
+          <div className="w-12 h-px bg-[#d4a54a] mt-8" />
+          <p className="font-serif italic text-xl text-zinc-200 mt-6">Galerias e clientes</p>
+          <input type="password" autoFocus autoComplete="current-password" className={`${campo} mt-8 !bg-black/60 backdrop-blur`} placeholder="Senha do painel" aria-label="Senha do painel" value={senha} onChange={(e) => setSenha(e.target.value)} />
+          {msg && <p className="text-sm text-red-400 mt-3">{msg}</p>}
+          <button className={`${botao} w-full mt-4`} disabled={indo || !senha}>{indo ? <Loader2 size={14} className="animate-spin" /> : null} Entrar</button>
+        </form>
+      </div>
     </div>
   );
+};
+
+/** Carrega ao abrir, de tempos em tempos e quando o Mac volta para a aba: o aviso de seleção aparece sozinho. */
+const useAtualizar = (carregar: () => unknown, cada = 30_000) => {
+  useEffect(() => {
+    carregar();
+    const talvez = () => { if (document.visibilityState === 'visible') carregar(); };
+    const relogio = window.setInterval(talvez, cada);
+    document.addEventListener('visibilitychange', talvez);
+    return () => { window.clearInterval(relogio); document.removeEventListener('visibilitychange', talvez); };
+  }, [carregar, cada]);
 };
 
 /* ——— Lista de galerias + criar ——— */
 const Lista: React.FC = () => {
   const [gals, setGals] = useState<any[] | null>(null);
   const [criando, setCriando] = useState(false);
+  const [aba, setAba] = useState<'ativas' | 'arquivadas'>('ativas');
+  const [clientes, setClientes] = useState<any[]>([]);
+  const [clienteId, setClienteId] = useState('');
+  const [parametros, setParametros] = useSearchParams();
   const [f, setF] = useState({ cliente_nome: '', titulo: '', data_sessao: '', prazo: '', fotos_contratadas: '10', senha: '', cliente_whatsapp: '', cliente_email: '' });
   const [msg, setMsg] = useState('');
   const nav = useNavigate();
-  useEffect(() => { api('listar').then((j) => setGals(j.galerias)).catch((e) => setMsg(e.message)); }, []);
+  const destaque = (useLocation().state as any)?.destaque as string | undefined;
+  const atualizar = useCallback(() => api('listar').then((j) => setGals(j.galerias)).catch((e) => setMsg(e.message)), []);
+  useAtualizar(atualizar);
+  const escolherCliente = (c?: any) => {
+    setClienteId(c?.id ?? '');
+    setF((v) => ({ ...v, cliente_nome: c?.nome ?? '', cliente_whatsapp: c?.whatsapp ?? '', cliente_email: c?.email ?? '' }));
+  };
+  useEffect(() => {
+    api('clientes').then((j) => {
+      setClientes(j.clientes);
+      // Veio do botão "Galeria" na tela de clientes: abre o formulário já preenchido.
+      const pedido = j.clientes.find((c: any) => c.id === parametros.get('cliente'));
+      if (pedido) { escolherCliente(pedido); setCriando(true); setParametros({}, { replace: true }); }
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const arquivadas = (gals ?? []).filter((g) => g.status === 'arquivada').length;
+  const visiveis = gals?.filter((g) => (g.status === 'arquivada') === (aba === 'arquivadas'));
   const criar = async (e: React.FormEvent) => {
     e.preventDefault(); setMsg('');
-    try { const g = await api('criar', { ...f, fotos_contratadas: Number(f.fotos_contratadas) }); nav(`/estudio/${g.id}`); }
+    try { const g = await api('criar', { ...f, cliente_id: clienteId, fotos_contratadas: Number(f.fotos_contratadas) }); nav(`/estudio/${g.id}`); }
     catch (err: any) { setMsg(err.message); }
   };
   return (
@@ -75,10 +104,21 @@ const Lista: React.FC = () => {
 
       {criando && (
         <form onSubmit={criar} className="mt-8 border border-zinc-800 p-6 grid md:grid-cols-2 gap-4">
+          {clientes.length > 0 && (
+            <label className="md:col-span-2 text-xs text-zinc-400">Cliente já cadastrado
+              <select className={`${campo} mt-1`} value={clienteId} onChange={(e) => escolherCliente(clientes.find((c) => c.id === e.target.value))}>
+                <option value="">Cliente novo (entra no cadastro automaticamente)</option>
+                {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}{c.whatsapp ? ` · ${c.whatsapp}` : ''}</option>)}
+              </select>
+            </label>
+          )}
           <label className="text-xs text-zinc-400">Nome do cliente *<input required className={`${campo} mt-1`} value={f.cliente_nome} onChange={(e) => setF({ ...f, cliente_nome: e.target.value })} /></label>
           <label className="text-xs text-zinc-400">Título da galeria<input className={`${campo} mt-1`} placeholder="Retratos · Projeto Liderança" value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} /></label>
           <label className="text-xs text-zinc-400">Data da sessão<input type="date" className={`${campo} mt-1`} value={f.data_sessao} onChange={(e) => setF({ ...f, data_sessao: e.target.value })} /></label>
-          <label className="text-xs text-zinc-400">Prazo para escolher<input type="date" className={`${campo} mt-1`} value={f.prazo} onChange={(e) => setF({ ...f, prazo: e.target.value })} /></label>
+          <div>
+            <label className="text-xs text-zinc-400">Prazo para escolher<input type="date" className={`${campo} mt-1`} value={f.prazo} onChange={(e) => setF({ ...f, prazo: e.target.value })} /></label>
+            <AtalhosPrazo valor={f.prazo} onEscolher={(prazo) => setF((v) => ({ ...v, prazo }))} />
+          </div>
           <label className="text-xs text-zinc-400">Fotos incluídas no pacote<input type="number" min={0} className={`${campo} mt-1`} value={f.fotos_contratadas} onChange={(e) => setF({ ...f, fotos_contratadas: e.target.value })} /></label>
           <label className="text-xs text-zinc-400">Senha para o cliente (opcional)<input className={`${campo} mt-1`} value={f.senha} onChange={(e) => setF({ ...f, senha: e.target.value })} /></label>
           <label className="text-xs text-zinc-400">WhatsApp do cliente<input className={`${campo} mt-1`} placeholder="48 99999-9999" value={f.cliente_whatsapp} onChange={(e) => setF({ ...f, cliente_whatsapp: e.target.value })} /></label>
@@ -88,19 +128,38 @@ const Lista: React.FC = () => {
         </form>
       )}
 
-      <div className="mt-8 border border-zinc-900 divide-y divide-zinc-900">
+      {gals?.some((g) => g.status === 'selecao_finalizada') && (
+        <div className="aviso-selecao mt-8 border border-[#d4a54a] bg-[#d4a54a]/10 p-5" role="status">
+          <p className="text-[11px] uppercase tracking-[0.3em] text-[#f0cf86]">✨ Seleção pronta para você</p>
+          <p className="mt-2 flex flex-wrap gap-2">
+            {gals.filter((g) => g.status === 'selecao_finalizada').map((g) => (
+              <Link key={g.id} to={`/estudio/${g.id}`} className="border border-[#d4a54a]/50 px-3 py-1.5 text-sm text-white hover:bg-[#d4a54a] hover:text-black">{g.cliente_nome} terminou a escolha →</Link>
+            ))}
+          </p>
+        </div>
+      )}
+
+      <div className="mt-8 flex gap-2">
+        {(['ativas', 'arquivadas'] as const).map((a) => (
+          <button key={a} onClick={() => setAba(a)} className={`px-4 py-2 text-[11px] uppercase tracking-[0.2em] border ${aba === a ? 'border-[#d4a54a] text-[#f0cf86]' : 'border-zinc-800 text-zinc-500 hover:text-zinc-300'}`}>
+            {a === 'ativas' ? 'Ativas' : `Arquivadas (${arquivadas})`}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 border border-zinc-900 divide-y divide-zinc-900">
         {gals === null && <p className="p-6 text-zinc-500 text-sm">{msg || 'Carregando…'}</p>}
-        {gals?.length === 0 && <p className="p-6 text-zinc-500 text-sm">Nenhuma galeria ainda. Clique em “Nova galeria”.</p>}
-        {gals?.map((g) => {
+        {visiveis?.length === 0 && <p className="p-6 text-zinc-500 text-sm">{aba === 'arquivadas' ? 'Nenhuma galeria arquivada.' : 'Nenhuma galeria ativa. Clique em “Nova galeria”.'}</p>}
+        {visiveis?.map((g) => {
           const pagos = (g.pedidos || []).filter((p: any) => p.status === 'pago').reduce((s: number, p: any) => s + Number(p.total), 0);
           const aguardando = (g.pedidos || []).some((p: any) => p.status === 'aguardando_pagamento');
           return (
-            <Link key={g.id} to={`/estudio/${g.id}`} className="flex flex-wrap items-center gap-x-6 gap-y-2 p-5 hover:bg-zinc-950">
+            <Link key={g.id} to={`/estudio/${g.id}`} className={`flex flex-wrap items-center gap-x-6 gap-y-2 p-5 hover:bg-zinc-950 ${destaque === g.id ? 'linha-nova' : ''}`}>
               <div className="min-w-0 flex-1"><p className="text-white">{g.cliente_nome}</p><p className="text-xs text-zinc-500 truncate">{g.titulo}</p></div>
               <span className="text-xs text-zinc-400">{g.fotos?.[0]?.count ?? 0} fotos · {g.selecoes?.[0]?.count ?? 0}/{g.fotos_contratadas} escolhidas</span>
               {aguardando && <span className="text-[10px] uppercase tracking-[0.15em] text-amber-300">Pagamento pendente</span>}
               {pagos > 0 && <span className="text-xs text-emerald-300">{brl(pagos)} recebido</span>}
-              <Selo s={g.status} />
+              <Selo s={g.status === 'enviada' && aguardando ? 'falta_pagar' : g.status} />
             </Link>
           );
         })}
@@ -172,14 +231,57 @@ const Envio: React.FC<{ id: string; onFim: () => void }> = ({ id, onFim }) => {
   );
 };
 
+/* ——— Apagar a galeria de vez ——— */
+const ApagarGaleria: React.FC<{ id: string; pagos: number }> = ({ id, pagos }) => {
+  const [aberto, setAberto] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [msg, setMsg] = useState('');
+  const [indo, setIndo] = useState(false);
+  const nav = useNavigate();
+  if (!aberto) {
+    return <button className={`${botaoLinha} !border-red-900 !text-red-400 hover:!border-red-500 md:ml-auto`} onClick={() => setAberto(true)}><Trash2 size={13} /> Apagar galeria</button>;
+  }
+  return (
+    <form className="w-full border border-red-900 p-5 mt-2" onSubmit={async (e) => {
+      e.preventDefault(); setIndo(true); setMsg('');
+      try { await api('apagar_galeria', { id, confirmacao: texto.trim().toUpperCase() }); nav('/estudio'); }
+      catch (err: any) { setMsg(err.message); setIndo(false); }
+    }}>
+      <p className="text-white text-sm">Apagar esta galeria de vez?</p>
+      <p className="text-xs text-zinc-400 mt-2 leading-relaxed">Somem as fotos enviadas, a escolha do cliente e os pedidos. Não dá para desfazer. O cadastro do cliente continua. Se quiser só tirar da lista, use “Arquivar”.</p>
+      {pagos > 0 && <p className="text-xs text-amber-300 mt-2">Atenção: há {pagos === 1 ? '1 pedido pago' : `${pagos} pedidos pagos`} aqui. O registro dessa venda some do painel.</p>}
+      <label className="block text-xs text-zinc-400 mt-4">Digite APAGAR para confirmar
+        <input autoFocus className={`${campo} mt-1 !max-w-xs block`} value={texto} onChange={(e) => setTexto(e.target.value)} />
+      </label>
+      <div className="flex flex-wrap items-center gap-3 mt-4">
+        <button className={`${botaoLinha} !border-red-700 !text-red-300`} disabled={indo || texto.trim().toUpperCase() !== 'APAGAR'}>{indo ? 'Apagando…' : 'Apagar de vez'}</button>
+        <button type="button" className={botaoLinha} onClick={() => { setAberto(false); setTexto(''); setMsg(''); }}>Cancelar</button>
+        {msg && <span className="text-sm text-red-400">{msg}</span>}
+      </div>
+    </form>
+  );
+};
+
 /* ——— Detalhe da galeria ——— */
 const Detalhe: React.FC<{ id: string }> = ({ id }) => {
   const [d, setD] = useState<any>(null);
   const [msg, setMsg] = useState('');
   const [copiado, setCopiado] = useState('');
   const [aviso, setAviso] = useState('');
-  const carregar = useCallback(() => api('detalhe', undefined, `&id=${id}`).then(setD).catch((e) => setMsg(e.message)), [id]);
-  useEffect(() => { carregar(); }, [carregar]);
+  const [enviada, setEnviada] = useState<{ email: string; codigo: string } | null>(null);
+  const nav = useNavigate();
+  // Ao atualizar sozinho, mantém os links das miniaturas (valem 3 h) para as fotos não recarregarem a cada vez.
+  const links = useRef(new Map<string, { url: string; ate: number }>());
+  const carregar = useCallback(() => api('detalhe', undefined, `&id=${id}`).then((j) => {
+    j.fotos = j.fotos.map((f: any) => {
+      const antigo = links.current.get(f.id);
+      if (antigo && antigo.ate > Date.now()) return { ...f, mini: antigo.url };
+      links.current.set(f.id, { url: f.mini, ate: Date.now() + 2 * 3600_000 });
+      return f;
+    });
+    setD(j);
+  }).catch((e) => setMsg(e.message)), [id]);
+  useAtualizar(carregar, 60_000);
   if (!d) return <p className="p-10 text-zinc-500">{msg || 'Carregando…'}</p>;
   const g = d.galeria;
   const link = `${location.origin}/galeria/${g.slug}`;
@@ -198,8 +300,9 @@ Se pedir senha: ${g.codigo_acesso ?? ''}${g.prazo ? `
 Prazo para escolher: até ${dataBR(g.prazo)}` : ''}
 
 Qualquer dúvida, estou por aqui. Mac Frois`;
-  const whatsapp = `https://wa.me/${g.cliente_whatsapp ? '55' + String(g.cliente_whatsapp).replace(/\D/g, '').replace(/^55/, '') : ''}?text=${encodeURIComponent(mensagemWhats)}`;
+  const whatsapp = linkWhats(g.cliente_whatsapp, mensagemWhats);
   const liberar = async (acao: 'liberar' | 'reenviar', enviarEmail = true) => {
+    const primeiraVez = g.status === 'rascunho';
     setAviso('Enviando…');
     try {
       const r = await api(acao, { id, enviar_email: enviarEmail });
@@ -209,15 +312,29 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
         : r.email === 'nao_configurado' ? `Galeria liberada (senha ${r.codigo}), mas o envio de e-mail ainda não está configurado neste servidor.`
         : `Galeria liberada (senha ${r.codigo}), mas o e-mail falhou: ${String(r.email).replace(/^falhou: /, '')}`,
       );
-      carregar();
+      await carregar();
+      if (primeiraVez) setEnviada({ email: r.email, codigo: r.codigo });
     } catch (e: any) { setAviso(e.message); }
   };
 
+  const capa = d.fotos.find((f: any) => f.id === g.capa_foto_id) ?? d.fotos[0];
+
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-8 py-10">
+    <>
+    {/* Fundo: a capa desta galeria, desfocada e escura, para não disputar com as informações */}
+    <div className="fundo-galeria" aria-hidden="true">
+      {capa && <div key={capa.id} className="fundo-foto" style={{ backgroundImage: `url("${capa.mini}")` }} />}
+      <div className="fundo-veu" />
+    </div>
+    {enviada && (
+      <Enviada cliente={g.cliente_nome} email={enviada.email === 'enviado' ? g.cliente_email : null} codigo={enviada.codigo}
+        capa={capa?.mini} whatsapp={whatsapp} onVoltar={() => nav('/estudio', { state: { destaque: id } })} onFicar={() => setEnviada(null)} />
+    )}
+    <div className="relative z-[1] max-w-6xl mx-auto px-4 md:px-8 py-10">
       <Link to="/estudio" className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-zinc-500 hover:text-white"><ArrowLeft size={14} /> Galerias</Link>
       <div className="flex flex-wrap items-end justify-between gap-4 mt-4">
-        <div><h1 className="font-serif text-3xl text-white">{g.cliente_nome}</h1><p className="text-sm text-zinc-500 mt-1">{g.titulo} · sessão {dataBR(g.data_sessao)} · prazo {dataBR(g.prazo)}</p></div>
+        <div><h1 className="font-serif text-3xl text-white">{g.cliente_nome}</h1><p className="text-sm text-zinc-500 mt-1">{g.titulo} · sessão {dataBR(g.data_sessao)}</p>
+          <EditarPrazo valor={g.prazo} emailEnviado={!!g.email_enviado_em} onSalvar={(prazo) => mudar({ prazo })} /></div>
         <Selo s={g.status} />
       </div>
 
@@ -317,10 +434,12 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
 
       <section className="mt-12 border-t border-zinc-900 pt-6 flex flex-wrap gap-3">
         {g.status !== 'entregue' && g.status !== 'rascunho' && <button className={botaoLinha} onClick={() => mudar({ status: 'entregue' })}>Marcar como entregue</button>}
-        {g.status !== 'arquivada' && <button className={botaoLinha} onClick={() => mudar({ status: 'arquivada' })}>Arquivar (o link deixa de abrir)</button>}
+        {g.status !== 'arquivada' && <button className={botaoLinha} onClick={() => mudar({ status: 'arquivada' })}>Arquivar (sai da lista e o link deixa de abrir)</button>}
         {g.status === 'arquivada' && <button className={botaoLinha} onClick={() => mudar({ status: 'enviada' })}>Desarquivar</button>}
+        <ApagarGaleria id={id} pagos={d.pedidos.filter((p: any) => p.status === 'pago' && Number(p.total) > 0).length} />
       </section>
     </div>
+    </>
   );
 };
 
@@ -338,14 +457,18 @@ export const Estudio: React.FC = () => {
   return (
     <div className="min-h-screen bg-black text-zinc-200" style={{ fontFamily: 'Montserrat, sans-serif' }}>
       {logado && (
-        <header className="border-b border-zinc-900">
+        <header className="relative z-[2] border-b border-zinc-900">
           <div className="max-w-6xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
-            <Link to="/estudio" className="font-serif text-lg text-white">MAC <span className="text-[#d4a54a]">FROIS</span> <span className="text-[10px] tracking-[0.3em] text-zinc-500 ml-2">ESTÚDIO</span></Link>
+            <Link to="/estudio" className="font-serif text-lg text-white">MAC <span className="text-[#d4a54a]">FROIS</span> <span className="hidden sm:inline text-[10px] tracking-[0.3em] text-zinc-500 ml-2">ESTÚDIO</span></Link>
+            <nav className="flex gap-4 md:gap-8 text-[11px] uppercase tracking-[0.25em] ml-auto mr-4 md:mr-8">
+              <Link to="/estudio" className={id === 'clientes' ? 'text-zinc-500 hover:text-white' : 'text-[#f0cf86]'}>Galerias</Link>
+              <Link to="/estudio/clientes" className={id === 'clientes' ? 'text-[#f0cf86]' : 'text-zinc-500 hover:text-white'}>Clientes</Link>
+            </nav>
             <button className="inline-flex items-center gap-2 text-xs text-zinc-500 hover:text-white" onClick={async () => { await api('sair', {}); setLogado(false); }}><LogOut size={14} /> Sair</button>
           </div>
         </header>
       )}
-      {logado === null ? null : logado ? (id ? <Detalhe id={id} /> : <Lista />) : <Entrar onOk={() => setLogado(true)} />}
+      {logado === null ? null : logado ? (id === 'clientes' ? <Clientes /> : id ? <Detalhe key={id} id={id} /> : <Lista />) : <Entrar onOk={() => setLogado(true)} />}
     </div>
   );
 };
