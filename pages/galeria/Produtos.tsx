@@ -295,14 +295,30 @@ export const Produtos: React.FC<{
   const precoMini = MINI_QUADROS.find((m) => m.id === mini)!.preco;
 
   const Botao: React.FC<{ ativo: boolean; preco: number; onClick: () => void }> = ({ ativo, preco, onClick }) => (
-    <button
-      onClick={onClick}
-      className={`w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-[11px] font-semibold uppercase tracking-[0.2em] whitespace-nowrap transition-all duration-500 ${ativo ? 'bg-[#d4a54a] text-black' : 'border border-[#d4a54a] text-[#f0cf86] hover:bg-[#d4a54a] hover:text-black'}`}
-    >
-      {ativo ? <Check size={16} /> : <Plus size={16} />}
-      {ativo ? 'No seu pedido' : `Levar também · ${brl(preco)}`}
-    </button>
+    <>
+      <button
+        onClick={onClick}
+        className={`w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-[11px] font-semibold uppercase tracking-[0.2em] whitespace-nowrap transition-all duration-500 ${ativo ? 'bg-[#d4a54a] text-black' : 'border border-[#d4a54a] text-[#f0cf86] hover:bg-[#d4a54a] hover:text-black'}`}
+      >
+        {ativo ? <Check size={16} /> : <Plus size={16} />}
+        {ativo ? 'No seu pedido' : `Levar também · ${brl(preco)}`}
+      </button>
+      {ativo && (
+        <button onClick={onClick} className="mt-3 w-full text-center text-[11px] text-zinc-500 hover:text-zinc-200 underline underline-offset-4 decoration-zinc-700">
+          Remover do pedido
+        </button>
+      )}
+    </>
   );
+
+  // Resumo do que foi adicionado (para a barra de baixo deixar claro que produtos são opcionais).
+  const adicionados = [
+    carrinho.quadro && (QUADRO_TAMANHOS.find((t) => t.id === carrinho.quadro!.tamanho)?.preco ?? 0),
+    carrinho.mini && (MINI_QUADROS.find((m) => m.id === carrinho.mini)?.preco ?? 0),
+    carrinho.album && ALBUM.preco,
+  ].filter((v): v is number => typeof v === 'number');
+  const totalProdutos = adicionados.reduce((s, v) => s + v, 0);
+  const seguirSemProdutos = () => { setCarrinho({}); onContinuar(); };
 
   return (
     <section className="max-w-6xl mx-auto px-4 md:px-8 pt-28 pb-40">
@@ -311,6 +327,12 @@ export const Produtos: React.FC<{
         <h2 className="gal-serif text-4xl md:text-6xl mt-4 text-white">Sua melhor foto merece sair da tela.</h2>
         <p className="mt-4 text-sm text-zinc-400 max-w-xl mx-auto font-light leading-relaxed">
           Veja como ela fica na parede, do jeito que vai chegar até você. Impressão fine art, acabamento feito à mão.
+        </p>
+        <p className="mt-5 text-xs text-zinc-500">
+          É opcional: as fotos do seu pacote já estão garantidas.{' '}
+          <button onClick={seguirSemProdutos} className="text-zinc-300 hover:text-white underline underline-offset-4 decoration-zinc-600">
+            Seguir só com as minhas fotos
+          </button>
         </p>
       </div>
 
@@ -400,9 +422,23 @@ export const Produtos: React.FC<{
 
       <div className="fixed bottom-0 inset-x-0 z-40 barra">
         <div className="max-w-6xl mx-auto px-4 md:px-8 py-4 flex items-center justify-between gap-4">
-          <p className="text-xs text-zinc-400 hidden sm:block">Nada aqui é obrigatório. Escolha só o que fizer sentido para você.</p>
-          <button onClick={onContinuar} className="ml-auto bg-white text-black px-8 py-4 text-[11px] font-semibold uppercase tracking-[0.3em] hover:bg-[#f0cf86] transition-colors">
-            Revisar meu pedido
+          <div className="min-w-0">
+            {adicionados.length === 0 ? (
+              <>
+                <p className="text-sm text-white">Nenhum produto adicionado</p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">Produtos são opcionais. Escolha só o que fizer sentido para você.</p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-white">{adicionados.length} produto{adicionados.length > 1 ? 's' : ''} no pedido · <span className="text-[#f0cf86]">{brl(totalProdutos)}</span></p>
+                <button onClick={seguirSemProdutos} className="text-[11px] text-zinc-500 hover:text-zinc-200 underline underline-offset-4 decoration-zinc-700 mt-0.5">
+                  Tirar todos e seguir só com as fotos
+                </button>
+              </>
+            )}
+          </div>
+          <button onClick={onContinuar} className="shrink-0 ml-auto bg-white text-black px-5 md:px-8 py-4 text-[10px] md:text-[11px] font-semibold uppercase tracking-[0.25em] hover:bg-[#f0cf86] transition-colors">
+            {adicionados.length === 0 ? 'Continuar só com as fotos' : 'Revisar meu pedido'}
           </button>
         </div>
       </div>
