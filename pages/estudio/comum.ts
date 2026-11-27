@@ -18,3 +18,12 @@ export const botaoLinha = 'inline-flex items-center justify-center gap-2 border 
 /** Link do WhatsApp a partir de um telefone brasileiro digitado de qualquer jeito. */
 export const linkWhats = (fone?: string | null, texto = '') =>
   `https://wa.me/${fone ? '55' + String(fone).replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '') : ''}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`;
+
+const guardados = new Map<string, { url: string; ate: number }>();
+/** O servidor gera um link novo a cada consulta; reaproveita o anterior (valem 3 h) para a imagem não recarregar. */
+export const linkEstavel = (chave: string, url: string | null) => {
+  const antigo = guardados.get(chave);
+  if (antigo && antigo.ate > Date.now()) return antigo.url;
+  if (url) guardados.set(chave, { url, ate: Date.now() + 2 * 3600_000 });
+  return url;
+};

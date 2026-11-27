@@ -36,6 +36,34 @@
 @keyframes enviada-linha { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes enviada-sobe { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .8; } 100% { transform: translateY(-220px); opacity: 0; } }
 
+/* ——— Fundo vivo das telas Galerias e Clientes ——— */
+.fundo-vivo { --x: 0; --y: 0; --px: 70vw; --py: 20vh; position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.vivo-desfoque { position: absolute; inset: -50px; filter: blur(26px) saturate(.9); transform: translate(calc(var(--x) * -22px), calc(var(--y) * -16px)); transition: transform .9s ease-out; }
+.vivo-foto { position: absolute; inset: 0; background-size: cover; background-position: 50% 25%; opacity: 0; transform: scale(1.02); transition: opacity 2.6s ease, transform 12s ease-out; }
+.vivo-foto.ativa { opacity: 1; transform: scale(1.12); }
+.vivo-desfoque .vivo-foto.ativa { opacity: .7; }
+.vivo-veu { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.35), rgba(0,0,0,.72) 45%, rgba(0,0,0,.92)); }
+/* Retrato nítido no alto, à direita, que se dissolve no preto */
+.vivo-retrato { position: absolute; top: 0; right: 0; width: 58%; height: 520px; display: none; transform: translate(calc(var(--x) * 14px), calc(var(--y) * 10px)); transition: transform .9s ease-out;
+  -webkit-mask-image: radial-gradient(75% 85% at 68% 22%, #000 25%, transparent 78%); mask-image: radial-gradient(75% 85% at 68% 22%, #000 25%, transparent 78%); }
+.vivo-retrato .vivo-foto.ativa { opacity: .72; transform: scale(1.07); }
+@media (min-width: 768px) { .vivo-retrato { display: block; } }
+.vivo-luz { position: absolute; inset: 0; background: radial-gradient(380px circle at var(--px) var(--py), rgba(212,165,74,.13), transparent 70%); }
+.vivo-brilhos i { position: absolute; width: 3px; height: 3px; border-radius: 99px; background: #f0cf86; box-shadow: 0 0 8px #d4a54a; opacity: 0; animation: vivo-sobe 12s linear infinite; }
+@keyframes vivo-sobe { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .55; } 80% { opacity: .15; } 100% { transform: translate(24px, -260px); opacity: 0; } }
+.vivo-surge { animation: enviada-linha .8s cubic-bezier(.2,.7,.2,1) both; }
+
+.cartao-vivo { border: 1px solid rgba(255,255,255,.09); background: rgba(0,0,0,.55); backdrop-filter: blur(10px); transition: transform .3s, border-color .3s, background .3s; }
+.cartao-vivo:hover { transform: translateY(-3px); border-color: rgba(212,165,74,.6); }
+.cartao-vivo.ligado { border-color: #d4a54a; background: rgba(212,165,74,.12); }
+.cartao-vivo.chama { box-shadow: 0 0 26px rgba(212,165,74,.18); }
+
+.linha-viva { transition: background .25s, box-shadow .25s; }
+.linha-viva:hover { background-color: rgba(212,165,74,.07); box-shadow: inset 3px 0 0 #d4a54a; }
+
 @media (prefers-reduced-motion: reduce) {
+  .vivo-brilhos { display: none; }
+  .vivo-desfoque, .vivo-retrato, .vivo-foto, .cartao-vivo { transition: none !important; }
+  .vivo-surge,
   .fundo-foto, .aviso-selecao, .linha-nova, .enviada, .enviada * { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 }

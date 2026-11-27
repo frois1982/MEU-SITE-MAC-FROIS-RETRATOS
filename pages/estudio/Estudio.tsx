@@ -1,8 +1,9 @@
 // Painel do Mac: entrar, criar galerias, enviar as prévias da pré-curadoria, acompanhar seleções e pedidos.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, ExternalLink, Loader2, LogOut, Plus, Trash2, Upload, X } from 'lucide-react';
-import { api, botao, botaoLinha, campo, linkWhats } from './comum';
+import { ArrowLeft, Check, Copy, ExternalLink, Loader2, LogOut, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { api, botao, botaoLinha, campo, linkEstavel, linkWhats } from './comum';
+import { Cabecalho, Cartoes, FundoVivo, Mini, simples } from './Painel';
 import { Clientes } from './Clientes';
 import { EditarPrazo, AtalhosPrazo } from './Prazo';
 import { Enviada } from './Enviada';
@@ -74,7 +75,12 @@ const Lista: React.FC = () => {
   const [msg, setMsg] = useState('');
   const nav = useNavigate();
   const destaque = (useLocation().state as any)?.destaque as string | undefined;
-  const atualizar = useCallback(() => api('listar').then((j) => setGals(j.galerias)).catch((e) => setMsg(e.message)), []);
+  const [filtro, setFiltro] = useState('');
+  const [busca, setBusca] = useState('');
+  const [ordem, setOrdem] = useState<'recentes' | 'antigas' | 'nome'>('recentes');
+  const atualizar = useCallback(() => api('listar')
+    .then((j) => setGals(j.galerias.map((g: any) => ({ ...g, capa: linkEstavel(`${g.id}:${g.capa_foto_id}`, g.capa) }))))
+    .catch((e) => setMsg(e.message)), []);
   useAtualizar(atualizar);
   const escolherCliente = (c?: any) => {
     setClienteId(c?.id ?? '');
@@ -90,7 +96,15 @@ const Lista: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const arquivadas = (gals ?? []).filter((g) => g.status === 'arquivada').length;
-  const visiveis = gals?.filter((g) => (g.status === 'arquivada') === (aba === 'arquivadas'));
+  const situacao = (g: any): string => (g.status === 'enviada' && (g.pedidos || []).some((p: any) => p.status === 'aguardando_pagamento') ? 'falta_pagar' : g.status);
+  const contar = (s: string) => (gals ? gals.filter((g) => situacao(g) === s).length : null);
+  const termo = simples(busca.trim());
+  // A busca procura em todas, inclusive nas arquivadas; cartões e abas valem quando não há busca.
+  const visiveis = gals?.filter((g) => (termo ? simples(`${g.cliente_nome} ${g.titulo}`).includes(termo)
+    : filtro ? situacao(g) === filtro
+    : (g.status === 'arquivada') === (aba === 'arquivadas')))
+    .sort((a, b) => (ordem === 'nome' ? a.cliente_nome.localeCompare(b.cliente_nome, 'pt-BR')
+      : (ordem === 'recentes' ? -1 : 1) * String(a.criada_em).localeCompare(String(b.criada_em))));
   const criar = async (e: React.FormEvent) => {
     e.preventDefault(); setMsg('');
     try { const g = await api('criar', { ...f, cliente_id: clienteId, fotos_contratadas: Number(f.fotos_contratadas) }); nav(`/estudio/${g.id}`); }
@@ -98,13 +112,17 @@ const Lista: React.FC = () => {
   };
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-8 py-10">
-      <div className="flex items-center justify-between gap-4">
-        <div><h1 className="font-serif text-3xl text-white">Galerias</h1><p className="text-sm text-zinc-500 mt-1">Crie a galeria, envie as prévias da pré-curadoria e mande o link para o cliente.</p></div>
-        <button className={botao} onClick={() => setCriando((v) => !v)}>{criando ? <X size={14} /> : <Plus size={14} />} {criando ? 'Fechar' : 'Nova galeria'}</button>
-      </div>
+      <Cabecalho titulo="Galerias" texto="Crie a galeria, envie as prévias da pré-curadoria e mande o link para o cliente."
+        acao={<button className={botao} onClick={() => setCriando((v) => !v)}>{criando ? <X size={14} /> : <Plus size={14} />} {criando ? 'Fechar' : 'Nova galeria'}</button>} />
+      <Cartoes ativo={filtro} onEscolher={(f) => { setFiltro(f); setBusca(''); }} itens={[
+        { id: 'selecao_finalizada', rotulo: 'Prontas para você', valor: contar('selecao_finalizada'), cor: 'text-[#f0cf86]', destaque: true },
+        { id: 'falta_pagar', rotulo: 'Falta pagar', valor: contar('falta_pagar'), cor: 'text-amber-300' },
+        { id: 'enviada', rotulo: 'Com o cliente', valor: contar('enviada'), cor: 'text-sky-300' },
+        { id: 'rascunho', rotulo: 'Rascunhos', valor: contar('rascunho'), cor: 'text-white' },
+      ]} />
 
       {criando && (
-        <form onSubmit={criar} className="mt-8 border border-zinc-800 p-6 grid md:grid-cols-2 gap-4">
+        <form onSubmit={criar} className="mt-8 border border-zinc-800 bg-black/80 p-6 grid md:grid-cols-2 gap-4">
           {clientes.length > 0 && (
             <label className="md:col-span-2 text-xs text-zinc-400">Cliente já cadastrado
               <select className={`${campo} mt-1`} value={clienteId} onChange={(e) => escolherCliente(clientes.find((c) => c.id === e.target.value))}>
@@ -140,25 +158,44 @@ const Lista: React.FC = () => {
         </div>
       )}
 
-      <div className="mt-8 flex gap-2">
+      <div className="mt-8 flex flex-wrap gap-3">
+        <label className="relative flex-1 min-w-[220px]">
+          <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" />
+          <input className={`${campo} !bg-black/70 pl-11`} placeholder="Buscar galeria por nome ou título" aria-label="Buscar galeria" value={busca} onChange={(e) => { setBusca(e.target.value); setFiltro(''); }} />
+        </label>
+        <select className={`${campo} !bg-black/70 !w-auto`} aria-label="Ordenar galerias" value={ordem} onChange={(e) => setOrdem(e.target.value as typeof ordem)}>
+          <option value="recentes">Mais recentes primeiro</option>
+          <option value="antigas">Mais antigas primeiro</option>
+          <option value="nome">Nome (A–Z)</option>
+        </select>
+      </div>
+
+      <div className="mt-3 flex gap-2">
         {(['ativas', 'arquivadas'] as const).map((a) => (
-          <button key={a} onClick={() => setAba(a)} className={`px-4 py-2 text-[11px] uppercase tracking-[0.2em] border ${aba === a ? 'border-[#d4a54a] text-[#f0cf86]' : 'border-zinc-800 text-zinc-500 hover:text-zinc-300'}`}>
+          <button key={a} onClick={() => { setAba(a); setFiltro(''); setBusca(''); }} className={`px-4 py-2 text-[11px] uppercase tracking-[0.2em] border bg-black/60 ${aba === a && !filtro && !termo ? 'border-[#d4a54a] text-[#f0cf86]' : 'border-zinc-800 text-zinc-500 hover:text-zinc-300'}`}>
             {a === 'ativas' ? 'Ativas' : `Arquivadas (${arquivadas})`}
           </button>
         ))}
       </div>
 
-      <div className="mt-4 border border-zinc-900 divide-y divide-zinc-900">
+      <div className="mt-4 border border-zinc-800/80 divide-y divide-zinc-900 bg-black/75 backdrop-blur-md">
         {gals === null && <p className="p-6 text-zinc-500 text-sm">{msg || 'Carregando…'}</p>}
-        {visiveis?.length === 0 && <p className="p-6 text-zinc-500 text-sm">{aba === 'arquivadas' ? 'Nenhuma galeria arquivada.' : 'Nenhuma galeria ativa. Clique em “Nova galeria”.'}</p>}
+        {visiveis?.length === 0 && <p className="p-6 text-zinc-500 text-sm">{termo ? 'Nenhuma galeria com esse nome.' : filtro ? 'Nenhuma galeria nessa situação.' : aba === 'arquivadas' ? 'Nenhuma galeria arquivada.' : 'Nenhuma galeria ativa. Clique em “Nova galeria”.'}</p>}
         {visiveis?.map((g) => {
           const pagos = (g.pedidos || []).filter((p: any) => p.status === 'pago').reduce((s: number, p: any) => s + Number(p.total), 0);
           const aguardando = (g.pedidos || []).some((p: any) => p.status === 'aguardando_pagamento');
           return (
-            <Link key={g.id} to={`/estudio/${g.id}`} className={`flex flex-wrap items-center gap-x-6 gap-y-2 p-5 hover:bg-zinc-950 ${destaque === g.id ? 'linha-nova' : ''}`}>
-              <div className="min-w-0 flex-1"><p className="text-white">{g.cliente_nome}</p><p className="text-xs text-zinc-500 truncate">{g.titulo}</p></div>
+            <Link key={g.id} to={`/estudio/${g.id}`} className={`linha-viva flex flex-wrap items-center gap-x-6 gap-y-2 p-3 md:p-4 ${destaque === g.id ? 'linha-nova' : ''}`}>
+              <div className="min-w-[220px] flex-1 flex items-center gap-4">
+                <Mini src={g.capa} nome={g.cliente_nome} />
+                <div className="min-w-0">
+                  <p className="text-white truncate">{g.cliente_nome}</p>
+                  <p className="text-xs text-zinc-500 truncate">{g.titulo}</p>
+                  <p className="text-[10px] text-zinc-600 mt-1">criada em {dataBR(String(g.criada_em))}</p>
+                </div>
+              </div>
               <span className="text-xs text-zinc-400">{g.fotos?.[0]?.count ?? 0} fotos · {g.selecoes?.[0]?.count ?? 0}/{g.fotos_contratadas} escolhidas</span>
-              {aguardando && <span className="text-[10px] uppercase tracking-[0.15em] text-amber-300">Pagamento pendente</span>}
+              {aguardando && g.status !== 'enviada' && <span className="text-[10px] uppercase tracking-[0.15em] text-amber-300">Pagamento pendente</span>}
               {pagos > 0 && <span className="text-xs text-emerald-300">{brl(pagos)} recebido</span>}
               <Selo s={g.status === 'enviada' && aguardando ? 'falta_pagar' : g.status} />
             </Link>
@@ -428,19 +465,22 @@ export const Estudio: React.FC = () => {
   }, []);
   return (
     <div className="min-h-screen bg-black text-zinc-200" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+      {logado && (!id || id === 'clientes') && <FundoVivo />}
       {logado && (
-        <header className="relative z-[2] border-b border-zinc-900">
+        <header className="relative z-[2] border-b border-zinc-900 bg-black/75 backdrop-blur">
           <div className="max-w-6xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
             <Link to="/estudio" className="font-serif text-lg text-white">MAC <span className="text-[#d4a54a]">FROIS</span> <span className="hidden sm:inline text-[10px] tracking-[0.3em] text-zinc-500 ml-2">ESTÚDIO</span></Link>
             <nav className="flex gap-4 md:gap-8 text-[11px] uppercase tracking-[0.25em] ml-auto mr-4 md:mr-8">
-              <Link to="/estudio" className={id === 'clientes' ? 'text-zinc-500 hover:text-white' : 'text-[#f0cf86]'}>Galerias</Link>
-              <Link to="/estudio/clientes" className={id === 'clientes' ? 'text-[#f0cf86]' : 'text-zinc-500 hover:text-white'}>Clientes</Link>
+              <Link to="/estudio" className={id === 'clientes' ? 'text-zinc-300 hover:text-white' : 'text-[#f0cf86]'}>Galerias</Link>
+              <Link to="/estudio/clientes" className={id === 'clientes' ? 'text-[#f0cf86]' : 'text-zinc-300 hover:text-white'}>Clientes</Link>
             </nav>
             <button className="inline-flex items-center gap-2 text-xs text-zinc-500 hover:text-white" onClick={async () => { await api('sair', {}); setLogado(false); }}><LogOut size={14} /> Sair</button>
           </div>
         </header>
       )}
-      {logado === null ? null : logado ? (id === 'clientes' ? <Clientes /> : id ? <Detalhe key={id} id={id} /> : <Lista />) : <Entrar onOk={() => setLogado(true)} />}
+      {logado === null ? null : !logado ? <Entrar onOk={() => setLogado(true)} />
+        : id && id !== 'clientes' ? <Detalhe key={id} id={id} />
+        : <main className="relative z-[1]">{id === 'clientes' ? <Clientes /> : <Lista />}</main>}
     </div>
   );
 };

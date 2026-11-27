@@ -34,6 +34,17 @@ const origemSite = (req: any) => {
 
 const arquivoValido =(n: unknown): n is string => typeof n === 'string' && /^[^/\\]{1,180}\.(jpe?g|png|webp)$/i.test(n);
 
+/** Acrescenta a miniatura da capa de cada galeria. Se falhar, a lista aparece sem as fotinhos. */
+const comCapas = async <T extends { id: string; capa_foto_id?: string | null }>(galerias: T[]): Promise<(T & { capa: string | null })[]> => {
+  const ids = galerias.map((g) => g.capa_foto_id).filter(Boolean) as string[];
+  const { data } = ids.length ? await db().from('fotos').select('id, galeria_id, arquivo').in('id', ids) : { data: [] as any[] };
+  return Promise.all(galerias.map(async (g) => {
+    const f = (data || []).find((x: any) => x.id === g.capa_foto_id);
+    const capa = f ? await linkLeitura(chaveFoto(g.id, 'm', f.arquivo)).catch(() => null) : null;
+    return { ...g, capa };
+  }));
+};
+
 export default async function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'no-store');
   const acao = String(req.query.acao || '');
@@ -65,10 +76,10 @@ export default async function handler(req: any, res: any) {
   if (acao === 'listar') {
     const { data, error } = await banco
       .from('galerias')
-      .select('id, slug, cliente_nome, titulo, data_sessao, prazo, fotos_contratadas, status, criada_em, fotos!fotos_galeria_id_fkey(count), selecoes(count), pedidos(status, total)')
+      .select('id, slug, cliente_nome, titulo, data_sessao, prazo, fotos_contratadas, status, criada_em, capa_foto_id, fotos!fotos_galeria_id_fkey(count), selecoes(count), pedidos(status, total)')
       .order('criada_em', { ascending: false });
     if (error) return erro(res, 500, error.message);
-    return res.status(200).json({ galerias: data });
+    return res.status(200).json({ galerias: await comCapas(data || []) });
   }
 
   if (acao === 'criar') {
@@ -100,12 +111,13 @@ export default async function handler(req: any, res: any) {
   if (acao === 'clientes') {
     const [c, g] = await Promise.all([
       banco.from('clientes').select('*').order('nome'),
-      banco.from('galerias').select('id, titulo, status, cliente_id, criada_em').order('criada_em', { ascending: false }),
+      banco.from('galerias').select('id, titulo, status, cliente_id, criada_em, capa_foto_id').order('criada_em', { ascending: false }),
     ]);
     const falha = c.error || g.error;
     if (falha) return erro(res, 500, falha.message);
+    const galerias = await comCapas(g.data || []);
     return res.status(200).json({
-      clientes: (c.data || []).map((x: any) => ({ ...x, galerias: (g.data || []).filter((y: any) => y.cliente_id === x.id) })),
+      clientes: (c.data || []).map((x: any) => ({ ...x, galerias: galerias.filter((y: any) => y.cliente_id === x.id) })),
       semCadastro: (g.data || []).filter((y: any) => !y.cliente_id).length,
     });
   }

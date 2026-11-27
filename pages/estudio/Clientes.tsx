@@ -2,10 +2,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Images, Mail, MessageCircle, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
-import { api, botao, botaoLinha, campo, linkWhats } from './comum';
+import { api, botao, botaoLinha, campo, linkEstavel, linkWhats } from './comum';
+import { Cabecalho, Cartoes, Mini, simples } from './Painel';
 
 const VAZIO = { id: '', nome: '', whatsapp: '', email: '', empresa: '', cidade: '', observacoes: '' };
-const simples = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export const Clientes: React.FC = () => {
   const [dados, setDados] = useState<{ clientes: any[]; semCadastro: number } | null>(null);
@@ -13,7 +13,12 @@ export const Clientes: React.FC = () => {
   const [busca, setBusca] = useState('');
   const [msg, setMsg] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const carregar = useCallback(() => api('clientes').then(setDados).catch((e) => setMsg(e.message)), []);
+  const [filtro, setFiltro] = useState('');
+  const [ordem, setOrdem] = useState<'nome' | 'recentes'>('nome');
+  const carregar = useCallback(() => api('clientes').then((j) => setDados({
+    ...j,
+    clientes: j.clientes.map((c: any) => ({ ...c, galerias: c.galerias.map((g: any) => ({ ...g, capa: linkEstavel(`${g.id}:${g.capa_foto_id}`, g.capa) })) })),
+  })).catch((e) => setMsg(e.message)), []);
   useEffect(() => { carregar(); }, [carregar]);
 
   const abrir = (c?: any) => {
@@ -39,19 +44,32 @@ export const Clientes: React.FC = () => {
 
   const termo = simples(busca.trim());
   const numeros = busca.replace(/\D/g, '');
-  const lista = (dados?.clientes ?? []).filter((c) => !termo
+  const mesAtras = new Date(Date.now() - 30 * 86400_000).toISOString();
+  const grupos: Record<string, (c: any) => boolean> = {
+    todos: () => true,
+    com: (c) => c.galerias.length > 0,
+    sem: (c) => c.galerias.length === 0,
+    novos: (c) => String(c.criado_em) >= mesAtras,
+  };
+  const contar = (g: string) => (dados ? dados.clientes.filter(grupos[g]).length : null);
+  const lista = (dados?.clientes ?? []).filter((c) => (!filtro || grupos[filtro](c)) && (!termo
     || simples([c.nome, c.email, c.empresa, c.cidade].filter(Boolean).join(' ')).includes(termo)
-    || (numeros.length >= 4 && String(c.whatsapp || '').replace(/\D/g, '').includes(numeros)));
+    || (numeros.length >= 4 && String(c.whatsapp || '').replace(/\D/g, '').includes(numeros))))
+    .sort((a, b) => (ordem === 'nome' ? a.nome.localeCompare(b.nome, 'pt-BR') : String(b.criado_em).localeCompare(String(a.criado_em))));
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-8 py-10">
-      <div className="flex items-center justify-between gap-4">
-        <div><h1 className="font-serif text-3xl text-white">Clientes</h1><p className="text-sm text-zinc-500 mt-1">Guarde os contatos, mesmo antes de existir uma galeria.</p></div>
-        <button className={botao} onClick={() => (form ? setForm(null) : abrir())}>{form ? <X size={14} /> : <Plus size={14} />} {form ? 'Fechar' : 'Cadastrar cliente'}</button>
-      </div>
+      <Cabecalho titulo="Clientes" texto="Guarde os contatos, mesmo antes de existir uma galeria."
+        acao={<button className={botao} onClick={() => (form ? setForm(null) : abrir())}>{form ? <X size={14} /> : <Plus size={14} />} {form ? 'Fechar' : 'Cadastrar cliente'}</button>} />
+      <Cartoes ativo={filtro} onEscolher={setFiltro} itens={[
+        { id: 'todos', rotulo: 'No cadastro', valor: contar('todos'), cor: 'text-[#f0cf86]' },
+        { id: 'com', rotulo: 'Com galeria', valor: contar('com'), cor: 'text-sky-300' },
+        { id: 'sem', rotulo: 'Sem galeria', valor: contar('sem'), cor: 'text-amber-300' },
+        { id: 'novos', rotulo: 'Novos em 30 dias', valor: contar('novos'), cor: 'text-white' },
+      ]} />
 
       {form && (
-        <form onSubmit={salvar} className="mt-8 border border-zinc-800 p-6 grid md:grid-cols-2 gap-4">
+        <form onSubmit={salvar} className="mt-8 border border-zinc-800 bg-black/80 p-6 grid md:grid-cols-2 gap-4">
           <p className="md:col-span-2 text-white">{form.id ? 'Editar cliente' : 'Novo cliente'}</p>
           {entrada('nome', 'Nome completo *', { required: true, autoFocus: true })}
           {entrada('whatsapp', 'WhatsApp', { placeholder: '48 99999-9999', inputMode: 'tel' })}
@@ -66,23 +84,30 @@ export const Clientes: React.FC = () => {
       )}
 
       {!!dados?.semCadastro && (
-        <div className="mt-8 border border-[#d4a54a]/40 p-4 flex flex-wrap items-center gap-4">
+        <div className="mt-8 border border-[#d4a54a]/40 bg-black/75 p-4 flex flex-wrap items-center gap-4">
           <p className="text-sm text-zinc-300 flex-1 min-w-[220px]">{dados.semCadastro === 1 ? '1 galeria ainda não está ligada' : `${dados.semCadastro} galerias ainda não estão ligadas`} a um cliente do cadastro.</p>
           <button className={botaoLinha} onClick={async () => { try { await api('cliente_importar', {}); await carregar(); } catch (e: any) { alert(e.message); } }}>Cadastrar a partir das galerias</button>
         </div>
       )}
 
-      <label className="mt-8 relative block">
-        <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" />
-        <input className={`${campo} pl-11`} placeholder="Buscar por nome, telefone, e-mail, empresa ou cidade" value={busca} onChange={(e) => setBusca(e.target.value)} />
-      </label>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <label className="relative flex-1 min-w-[220px]">
+          <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" />
+          <input className={`${campo} !bg-black/70 pl-11`} placeholder="Buscar por nome, telefone, e-mail, empresa ou cidade" aria-label="Buscar cliente" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        </label>
+        <select className={`${campo} !bg-black/70 !w-auto`} aria-label="Ordenar clientes" value={ordem} onChange={(e) => setOrdem(e.target.value as typeof ordem)}>
+          <option value="nome">Nome (A–Z)</option>
+          <option value="recentes">Mais recentes primeiro</option>
+        </select>
+      </div>
 
-      <div className="mt-4 border border-zinc-900 divide-y divide-zinc-900">
+      <div className="mt-4 border border-zinc-800/80 divide-y divide-zinc-900 bg-black/75 backdrop-blur-md">
         {dados === null && <p className="p-6 text-zinc-500 text-sm">{msg || 'Carregando…'}</p>}
-        {dados && !lista.length && <p className="p-6 text-zinc-500 text-sm">{busca ? 'Nenhum cliente encontrado.' : 'Nenhum cliente ainda. Clique em “Cadastrar cliente”.'}</p>}
+        {dados && !lista.length && <p className="p-6 text-zinc-500 text-sm">{busca || filtro ? 'Nenhum cliente encontrado.' : 'Nenhum cliente ainda. Clique em “Cadastrar cliente”.'}</p>}
         {lista.map((c) => (
-          <div key={c.id} className="p-5 flex flex-wrap items-start gap-x-6 gap-y-3">
-            <div className="flex-1 min-w-[240px]">
+          <div key={c.id} className="linha-viva p-4 md:p-5 flex flex-wrap items-start gap-x-4 gap-y-3">
+            <Mini redonda nome={c.nome} src={c.galerias.find((g: any) => g.capa)?.capa} />
+            <div className="flex-1 min-w-[200px]">
               <p className="text-white">{c.nome}</p>
               <p className="text-xs text-zinc-500 mt-1">{[c.whatsapp, c.email, c.empresa, c.cidade].filter(Boolean).join(' · ') || 'Sem contato cadastrado'}</p>
               {c.observacoes && <p className="text-xs text-zinc-400 mt-2 whitespace-pre-line">{c.observacoes}</p>}
