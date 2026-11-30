@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { SectionTitle, Button, Card } from '../components/UI';
 import { Mail, Phone, MapPin, CheckCircle2, Loader2 } from 'lucide-react';
 import { AvalieGoogle } from '../components/AvalieGoogle';
@@ -40,34 +40,41 @@ export const Contact: React.FC = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  // Anti-spam (conferido em api/contato.ts): hora em que a página abriu e um campo escondido.
+  const abertoEm = useRef(Date.now());
+  const campoEscondido = useRef<HTMLInputElement>(null);
+  // Opcional e desmarcada: só quem marcar autoriza campanhas.
+  const [aceitaNovidades, setAceitaNovidades] = useState(false);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatus('sending');
 
-    // Integração Real com seu Formspree: xykzkago
+    const erroPadrao = 'Ocorreu um erro ao enviar. Por favor, tente novamente ou use o WhatsApp.';
     try {
-      const response = await fetch('https://formspree.io/f/xykzkago', {
+      const response = await fetch('/api/contato', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          Name: formData.nome,
-          Phone: formData.telefone,
-          Email: formData.email,
-          Project: formData.projeto,
-          Message: formData.mensagem
+          ...formData,
+          aceita_novidades: aceitaNovidades,
+          tempo: Date.now() - abertoEm.current,
+          confirmacao_extra: campoEscondido.current?.value ?? ''
         })
       });
 
       if (response.ok) {
         setStatus('success');
       } else {
-        alert('Ocorreu um erro ao enviar. Por favor, tente novamente ou use o WhatsApp.');
+        const resposta = await response.json().catch(() => null);
+        alert(resposta?.error ? `${resposta.error} Se preferir, fale pelo WhatsApp.` : erroPadrao);
         setStatus('idle');
       }
     } catch (error) {
       console.error('Erro de rede:', error);
+      alert(erroPadrao);
       setStatus('idle');
     }
   };
@@ -175,12 +182,15 @@ export const Contact: React.FC = () => {
           <Card className="bg-zinc-900/30 border-zinc-800 backdrop-blur-sm">
             <h3 className="text-2xl font-serif text-white mb-8 text-center lg:text-left">SOLICITE UM ORÇAMENTO</h3>
             <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Campo escondido contra robôs: pessoas não veem nem preenchem. */}
+              <input ref={campoEscondido} type="text" name="confirmacao_extra" defaultValue="" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <label className="text-[10px] uppercase tracking-[0.2em] text-zinc-500 font-bold">NOME COMPLETO</label>
                   <input 
                     type="text" 
                     name="nome"
+                    maxLength={100}
                     required
                     value={formData.nome}
                     onChange={handleChange}
@@ -193,6 +203,7 @@ export const Contact: React.FC = () => {
                   <input 
                     type="text" 
                     name="telefone"
+                    maxLength={40}
                     required
                     value={formData.telefone}
                     onChange={handleChange}
@@ -207,6 +218,7 @@ export const Contact: React.FC = () => {
                 <input 
                   type="email" 
                   name="email"
+                  maxLength={200}
                   required
                   value={formData.email}
                   onChange={handleChange}
@@ -253,6 +265,7 @@ export const Contact: React.FC = () => {
                 <label className="text-[10px] uppercase tracking-[0.2em] text-zinc-500 font-bold">OBJETIVO DA IMAGEM</label>
                 <textarea 
                   name="mensagem"
+                  maxLength={5000}
                   required
                   value={formData.mensagem}
                   onChange={handleChange}
@@ -261,6 +274,17 @@ export const Contact: React.FC = () => {
                   placeholder="DESCREVA A MENSAGEM QUE DESEJA TRANSMITIR"
                 ></textarea>
               </div>
+
+              <label className="flex items-start gap-3 cursor-pointer text-sm text-zinc-400 font-light">
+                <input
+                  type="checkbox"
+                  name="aceita_novidades"
+                  checked={aceitaNovidades}
+                  onChange={(e) => setAceitaNovidades(e.target.checked)}
+                  className="mt-1 h-4 w-4 shrink-0 accent-gold-600"
+                />
+                <span>Quero receber novidades e ofertas do Mac Frois por e-mail (opcional).</span>
+              </label>
 
               <Button 
                 type="submit" 
