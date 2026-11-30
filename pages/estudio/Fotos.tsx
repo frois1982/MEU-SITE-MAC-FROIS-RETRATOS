@@ -91,7 +91,7 @@ export const TodasAsFotos: React.FC<{
                   {capaId === f.id && <span className="absolute top-1 left-1 bg-[#d4a54a] text-black text-[9px] px-1.5 uppercase tracking-wider">capa</span>}
                   {sel && <span className="absolute top-1 right-1 grid place-items-center w-5 h-5 rounded-full bg-emerald-500 text-black group-hover:hidden"><Check size={12} strokeWidth={3} /></span>}
                   <div className="absolute top-1 right-1 hidden group-hover:flex gap-1">
-                    {capaId !== f.id && <button title="Usar como capa" className="bg-black/80 text-[9px] text-white px-1.5 py-1 uppercase" onClick={() => onCapa(f.id)}>capa</button>}
+                    {capaId !== f.id && <button title="Usar como capa (abre a galeria e aparece na tela de obrigado)" className="bg-black/80 text-[9px] text-white px-1.5 py-1 uppercase" onClick={() => onCapa(f.id)}>capa</button>}
                     {podeRemover && <button title="Remover foto" className="bg-black/80 text-white p-1" onClick={() => onRemover(f)}><Trash2 size={12} /></button>}
                   </div>
                 </Miniatura>

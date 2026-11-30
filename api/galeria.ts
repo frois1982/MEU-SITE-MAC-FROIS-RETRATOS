@@ -1,7 +1,7 @@
 // API da galeria do CLIENTE: carregar fotos, escolher, montar o pedido (preços calculados aqui) e concluir.
 import { db, linkLeitura, chaveFoto, criarSessao, lerSessao, cookie, conferirSenha, erro } from '../servidor/base.js';
 import { calcularPedido } from '../servidor/precos.js';
-import { codigoPedido } from '../lib/pedido.js';
+import { codigoPedido, ehImpresso } from '../lib/pedido.js';
 import { avisarSelecao } from '../servidor/avisos.js';
 import { opcoesCartao, documentoValido } from '../lib/cartao.js';
 import { asaasConfigurado, taxasCartao, criarCobranca, cancelarCobranca, qrPix } from '../servidor/asaas.js';
@@ -89,10 +89,13 @@ export default async function handler(req: any, res: any) {
   const bloqueada = g.status === 'selecao_finalizada' || g.status === 'entregue';
 
   if (acao === 'carregar') {
-    const [{ data: fotos }, { data: sel }] = await Promise.all([
+    const [{ data: fotos }, { data: sel }, { data: pagos }] = await Promise.all([
       banco.from('fotos').select('id, arquivo, largura, altura, ordem').eq('galeria_id', g.id).order('ordem'),
       banco.from('selecoes').select('foto_id').eq('galeria_id', g.id),
+      bloqueada ? banco.from('pedidos').select('itens').eq('galeria_id', g.id).eq('status', 'pago') : Promise.resolve({ data: [] as any[] }),
     ]);
+    // Para a tela de obrigado, quando o cliente reabre o link: ele pediu algum impresso?
+    const impressos = (pagos || []).some((p: any) => (p.itens || []).some((i: any) => ehImpresso(String(i.nome))));
     const lista = await Promise.all((fotos || []).map(async (f) => ({
       id: f.id, arquivo: f.arquivo, largura: f.largura, altura: f.altura,
       grande: await linkLeitura(chaveFoto(g.id, 'p', f.arquivo)),
@@ -102,6 +105,8 @@ export default async function handler(req: any, res: any) {
       galeria: {
         slug: g.slug, cliente: g.cliente_nome.split(' ')[0], titulo: g.titulo, data: g.data_sessao, prazo: g.prazo,
         fotosContratadas: g.fotos_contratadas, faixas: g.faixas, capa: g.capa_foto_id, status: g.status, bloqueada,
+        // Sem a coluna no banco vale o prazo máximo.
+        entregaDias: g.entrega_dias ?? 15, impressos,
       },
       fotos: lista,
       selecionadas: (sel || []).map((s) => s.foto_id),

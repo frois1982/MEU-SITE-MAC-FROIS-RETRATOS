@@ -5,7 +5,7 @@ import { ArrowLeft, Check, Copy, ExternalLink, Loader2, LogOut, Plus, Search, Tr
 import { api, botao, botaoLinha, campo, linkEstavel, linkWhats } from './comum';
 import { Cabecalho, Cartoes, FundoVivo, Mini, simples } from './Painel';
 import { Clientes } from './Clientes';
-import { EditarPrazo, AtalhosPrazo } from './Prazo';
+import { EditarPrazo, AtalhosPrazo, PrazoEntrega } from './Prazo';
 import { Enviada } from './Enviada';
 import { Selecionadas, TodasAsFotos } from './Fotos';
 import './estudio.css';
@@ -71,7 +71,7 @@ const Lista: React.FC = () => {
   const [clientes, setClientes] = useState<any[]>([]);
   const [clienteId, setClienteId] = useState('');
   const [parametros, setParametros] = useSearchParams();
-  const [f, setF] = useState({ cliente_nome: '', titulo: '', data_sessao: '', prazo: '', fotos_contratadas: '10', senha: '', cliente_whatsapp: '', cliente_email: '' });
+  const [f, setF] = useState({ cliente_nome: '', titulo: '', data_sessao: '', prazo: '', fotos_contratadas: '10', entrega_dias: 10, senha: '', cliente_whatsapp: '', cliente_email: '' });
   const [msg, setMsg] = useState('');
   const nav = useNavigate();
   const destaque = (useLocation().state as any)?.destaque as string | undefined;
@@ -139,6 +139,10 @@ const Lista: React.FC = () => {
             <AtalhosPrazo valor={f.prazo} onEscolher={(prazo) => setF((v) => ({ ...v, prazo }))} />
           </div>
           <label className="text-xs text-zinc-400">Fotos incluídas no pacote<input type="number" min={0} className={`${campo} mt-1`} value={f.fotos_contratadas} onChange={(e) => setF({ ...f, fotos_contratadas: e.target.value })} /></label>
+          <div className="text-xs text-zinc-400">Entrega das fotos tratadas em até
+            <PrazoEntrega valor={f.entrega_dias} onEscolher={(entrega_dias) => setF((v) => ({ ...v, entrega_dias }))} />
+            <p className="text-[11px] text-zinc-600 mt-2">É o prazo que aparece na tela de obrigado do cliente.</p>
+          </div>
           <label className="text-xs text-zinc-400">Senha para o cliente (opcional)<input className={`${campo} mt-1`} value={f.senha} onChange={(e) => setF({ ...f, senha: e.target.value })} /></label>
           <label className="text-xs text-zinc-400">WhatsApp do cliente<input className={`${campo} mt-1`} placeholder="48 99999-9999" value={f.cliente_whatsapp} onChange={(e) => setF({ ...f, cliente_whatsapp: e.target.value })} /></label>
           <label className="text-xs text-zinc-400">E-mail do cliente<input type="email" className={`${campo} mt-1`} value={f.cliente_email} onChange={(e) => setF({ ...f, cliente_email: e.target.value })} /></label>
@@ -372,7 +376,10 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
       <Link to="/estudio" className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-zinc-500 hover:text-white"><ArrowLeft size={14} /> Galerias</Link>
       <div className="flex flex-wrap items-end justify-between gap-4 mt-4">
         <div><h1 className="font-serif text-3xl text-white">{g.cliente_nome}</h1><p className="text-sm text-zinc-500 mt-1">{g.titulo} · sessão {dataBR(g.data_sessao)}</p>
-          <EditarPrazo valor={g.prazo} emailEnviado={!!g.email_enviado_em} onSalvar={(prazo) => mudar({ prazo })} /></div>
+          <EditarPrazo valor={g.prazo} emailEnviado={!!g.email_enviado_em} onSalvar={(prazo) => mudar({ prazo })} />
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 text-xs text-zinc-400">Entrega das fotos tratadas em até
+            <PrazoEntrega valor={g.entrega_dias ?? 15} onEscolher={(entrega_dias) => { mudar({ entrega_dias }).catch((e) => alert(e.message)); }} />
+          </div></div>
         <Selo s={g.status} />
       </div>
 

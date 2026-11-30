@@ -14,6 +14,9 @@ export const config = { runtime: 'nodejs' };
 const COOKIE = 'estudio';
 const HORAS = 12;
 
+const PRAZOS_ENTREGA = [5, 10, 15];
+const semColunaEntrega = (e: { message?: string }) => /entrega_dias/.test(e.message || '');
+
 const slugDe = (nome: string) =>
   nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) +
   '-' + Math.random().toString(36).slice(2, 7);
@@ -97,7 +100,13 @@ export default async function handler(req: any, res: any) {
       fotos_contratadas: Math.max(0, Number(corpo.fotos_contratadas) || 10),
     };
     if (corpo.senha) registro.senha_hash = hashSenha(String(corpo.senha));
-    const { data, error } = await banco.from('galerias').insert(registro).select('id, slug').single();
+    if (PRAZOS_ENTREGA.includes(Number(corpo.entrega_dias))) registro.entrega_dias = Number(corpo.entrega_dias);
+    let { data, error } = await banco.from('galerias').insert(registro).select('id, slug').single();
+    // Banco ainda sem a coluna do prazo de entrega (supabase/004): cria a galeria assim mesmo.
+    if (error && semColunaEntrega(error)) {
+      delete registro.entrega_dias;
+      ({ data, error } = await banco.from('galerias').insert(registro).select('id, slug').single());
+    }
     if (error) return erro(res, 500, error.message);
     // Toda galeria nova entra no cadastro de clientes. Se isso falhar, a galeria continua criada.
     try {
@@ -272,8 +281,13 @@ export default async function handler(req: any, res: any) {
     for (const k of permitidos) if (k in corpo) campos[k] = corpo[k];
     for (const k of ['prazo', 'data_sessao']) if (campos[k] === '') campos[k] = null; // data apagada no painel
     if ('senha' in corpo) campos.senha_hash = corpo.senha ? hashSenha(String(corpo.senha)) : null;
+    if ('entrega_dias' in corpo) {
+      if (!PRAZOS_ENTREGA.includes(Number(corpo.entrega_dias))) return erro(res, 400, 'O prazo de entrega é de 5, 10 ou 15 dias.');
+      campos.entrega_dias = Number(corpo.entrega_dias);
+    }
     if (!Object.keys(campos).length) return erro(res, 400, 'Nada para atualizar.');
     const { error } = await banco.from('galerias').update(campos).eq('id', id);
+    if (error && semColunaEntrega(error)) return erro(res, 409, 'Falta atualizar o banco: rode o arquivo supabase/004_prazo_entrega.sql no Supabase.');
     if (error) return erro(res, 500, error.message);
     return res.status(200).json({ ok: true });
   }

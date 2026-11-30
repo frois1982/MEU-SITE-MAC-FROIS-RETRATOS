@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, X, ChevronLeft, ChevronRight, Volume2, VolumeX, ArrowRight, Check, Star, MessageCircle } from 'lucide-react';
+import { Heart, X, ChevronLeft, ChevronRight, Volume2, VolumeX, ArrowRight, Check, MessageCircle } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import {
   FOTOS_DEMO, DADOS_DEMO, FotoGaleria, DadosGaleria, brl, precoPorFoto, proximaFaixa,
   QUADRO_TAMANHOS, QUADRO_ACABAMENTOS, MINI_QUADROS, ALBUM,
 } from '../../data/galeria-demo';
-import { LINK_AVALIACAO_GOOGLE } from '../../components/AvalieGoogle';
-import { codigoPedido } from '../../lib/pedido';
+import { codigoPedido, ehImpresso } from '../../lib/pedido';
 import type { OpcaoCartao } from '../../lib/cartao';
 import { PagamentoAsaas } from './PagamentoAsaas';
+import { Obrigado } from './Obrigado';
 import { Despedida } from './Despedida';
 import { trilha } from './trilha';
 import { Produtos, Carrinho } from './Produtos';
@@ -371,45 +371,6 @@ const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: 
   );
 };
 
-const Confirmado: React.FC<{ capa: FotoGaleria; itens: ItemPedido[]; aprovado?: boolean }> = ({ capa, itens, aprovado }) => {
-  const temProduto = itens.some((i) => /Quadro|mini|Álbum/i.test(i.nome));
-  const brilhos = useMemo(() => Array.from({ length: 28 }, (_, i) => ({ left: `${(i * 37) % 100}%`, top: `${60 + ((i * 53) % 40)}%`, delay: `${(i * 0.37) % 4}s` })), []);
-  return (
-    <section className="relative min-h-[100svh] overflow-hidden">
-      <div className="absolute inset-0 bg-cover opacity-25" style={{ backgroundImage: `url(${capa.grande})`, backgroundPosition: 'center 25%', filter: 'blur(2px)' }} />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/80 to-black" />
-      <div className="brilhos absolute inset-0 pointer-events-none">{brilhos.map((b, i) => <i key={i} style={{ left: b.left, top: b.top, animationDelay: b.delay }} />)}</div>
-      <div className="relative max-w-3xl mx-auto px-6 pt-32 pb-24 text-center">
-        <div className="selo mx-auto"><Check size={40} className="text-[#f0cf86]" /></div>
-        <p className="gal-caps text-[#d4a54a] mt-8 ab-surge">{aprovado ? 'Pagamento aprovado' : 'Seleção confirmada'}</p>
-        <h2 className="gal-serif italic text-5xl md:text-7xl text-white mt-4 ab-surge" style={{ animationDelay: '.3s' }}>Obrigado, {g.cliente}.</h2>
-        <p className="mt-6 text-zinc-300 font-light leading-relaxed ab-surge" style={{ animationDelay: '.6s' }}>
-          Recebi a sua seleção. Agora começa a parte que eu mais gosto: o tratamento fino de cada imagem.
-        </p>
-
-        <ol className="mt-12 text-left border-l border-[#d4a54a]/40 pl-6 space-y-6 max-w-md mx-auto ab-surge" style={{ animationDelay: '.9s' }}>
-          <li><p className="text-white text-sm">Tratamento fino das suas fotos</p><p className="text-zinc-500 text-xs mt-1">Até 7 dias úteis</p></li>
-          <li><p className="text-white text-sm">Entrega em alta resolução</p><p className="text-zinc-500 text-xs mt-1">Você recebe o link por e-mail e WhatsApp</p></li>
-          {temProduto && <li><p className="text-white text-sm">Produção dos impressos</p><p className="text-zinc-500 text-xs mt-1">Eu te aviso quando estiverem prontos para retirar ou entregar</p></li>}
-        </ol>
-
-        <div className="mt-16 border border-[#d4a54a]/30 bg-gradient-to-b from-zinc-900/70 to-black px-6 py-10 ab-surge" style={{ animationDelay: '1.2s' }}>
-          <p className="gal-caps text-[#d4a54a]">Sua opinião importa</p>
-          <p className="gal-serif text-2xl md:text-3xl text-white mt-3">Se a experiência foi especial, conte no Google.</p>
-          <p className="text-sm text-zinc-400 mt-3 font-light">Leva menos de um minuto e ajuda outras pessoas a encontrar o estúdio.</p>
-          <a href={LINK_AVALIACAO_GOOGLE} target="_blank" rel="noopener noreferrer"
-            className="mt-8 inline-flex items-center gap-3 border border-[#d4a54a] px-8 py-4 text-[11px] font-semibold uppercase tracking-[0.3em] text-[#f0cf86] hover:bg-[#d4a54a] hover:text-black transition-colors">
-            {[0, 1, 2, 3, 4].map((i) => <Star key={i} size={13} fill="currentColor" strokeWidth={0} />)} Avaliar no Google
-          </a>
-        </div>
-        <a href="https://wa.me/5548996231894" target="_blank" rel="noopener noreferrer" className="mt-8 inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.25em] text-zinc-400 hover:text-white">
-          <MessageCircle size={14} /> Falar com o Mac
-        </a>
-      </div>
-    </section>
-  );
-};
-
 /* ——— Página ——— */
 /* ——— Tela de senha (galeria protegida) ——— */
 const TelaSenha: React.FC<{ cliente: string; onOk: () => void }> = ({ cliente, onOk }) => {
@@ -516,11 +477,17 @@ export const Galeria: React.FC = () => {
   if (estado === 'senha') return <div className="gal"><TelaSenha cliente={clienteSenha} onOk={() => { setEstado('carregando'); carregar(); }} /></div>;
   if (estado === 'nao_encontrada') return <div className="gal"><Aviso titulo="Galeria não encontrada" texto="Confira se o link está completo. Se ele veio de uma mensagem, tente abrir de novo ou fale comigo." /></div>;
   if (estado === 'erro') return <div className="gal"><Aviso titulo="Não foi possível abrir" texto="Houve uma falha de conexão. Atualize a página em alguns instantes." /></div>;
-  if (g.bloqueada && etapa !== 'confirmado') {
-    return <div className="gal"><Aviso titulo={`Seleção enviada, ${g.cliente}.`} texto="Recebi a sua escolha e já estou cuidando das suas fotos. Se quiser mudar alguma coisa, fale comigo pelo WhatsApp." /></div>;
-  }
-
   const capa = FOTOS[0];
+  // Quem reabre o link depois de enviar a seleção vê a mesma tela de obrigado, com a foto.
+  if (g.bloqueada && etapa !== 'confirmado') {
+    return (
+      <div className="gal">
+        {capa
+          ? <Obrigado cliente={g.cliente} foto={capa} dias={g.entregaDias ?? 15} temImpressos={!!g.impressos} entregue={g.status === 'entregue'} />
+          : <Aviso titulo={`Seleção enviada, ${g.cliente}.`} texto="Recebi a sua escolha e já estou cuidando das suas fotos." />}
+      </div>
+    );
+  }
   if (!capa) return <div className="gal"><Aviso titulo="Galeria em preparação" texto="As fotos ainda estão sendo enviadas. Volte daqui a pouco." /></div>;
   const destaque = FOTOS.find((f) => f.id === escolhidas[0]) ?? capa;
   const fotosEscolhidas = escolhidas.map((id) => FOTOS.find((f) => f.id === id)!).filter(Boolean);
@@ -542,7 +509,10 @@ export const Galeria: React.FC = () => {
       {etapa === 'despedida' && (
         <Despedida cliente={g.cliente} foto={destaque} codigo={pendente.codigo} total={brl(pendente.total)} onVoltar={() => irPara('pedido')} />
       )}
-      {etapa === 'confirmado' && <Confirmado capa={destaque} itens={itensFinais ?? itensLocais} aprovado={aprovado} />}
+      {etapa === 'confirmado' && (
+        <Obrigado cliente={g.cliente} foto={capa} dias={g.entregaDias ?? 15} aprovado={aprovado}
+          temImpressos={(itensFinais ?? itensLocais).some((i) => ehImpresso(i.nome))} />
+      )}
     </div>
   );
 };

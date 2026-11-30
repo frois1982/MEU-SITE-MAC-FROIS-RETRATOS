@@ -144,6 +144,16 @@
   .despedida-quadro img { width: auto; height: auto; max-width: 100%; max-height: 84svh; border: 1px solid rgba(212,165,74,.35); box-shadow: 0 40px 90px rgba(0,0,0,.7); }
 }
 @keyframes despedida-entra { from { opacity: 0; transform: scale(1.05); } }
+/* Na tela de obrigado o retrato ao fundo aparece um pouco mais. */
+.despedida-fundo.obrigado-fundo { filter: blur(34px) brightness(.34); }
+/* No celular, foto, nome e prazo cabem juntos na primeira tela. */
+@media (max-width: 767px) {
+  .obrigado .despedida-quadro { height: 46svh; }
+  .obrigado .selo { width: 54px; height: 54px; }
+  .obrigado .selo svg { width: 24px; height: 24px; }
+  .obrigado h2 { font-size: 2.35rem; }
+  .despedida-fundo.obrigado-fundo { filter: blur(34px) brightness(.26); }
+}
 
 /* ——— Confirmação ——— */
 .brilhos i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: var(--ouro-claro); box-shadow: 0 0 10px var(--ouro); opacity: 0; animation: brilho 4s ease-in infinite; }

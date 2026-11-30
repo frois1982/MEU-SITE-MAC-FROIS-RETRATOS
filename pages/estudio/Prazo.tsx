@@ -60,3 +60,15 @@ export const EditarPrazo: React.FC<{ valor: string | null; emailEnviado: boolean
     </form>
   );
 };
+
+/** Em quantos dias o Mac entrega as fotos tratadas (aparece na tela de obrigado do cliente). */
+export const PrazoEntrega: React.FC<{ valor: number; onEscolher: (v: number) => void }> = ({ valor, onEscolher }) => (
+  <div className="flex gap-1.5 mt-2" role="group" aria-label="Prazo de entrega">
+    {[5, 10, 15].map((n) => (
+      <button type="button" key={n} aria-pressed={valor === n} onClick={() => onEscolher(n)}
+        className={`border bg-black/40 px-3 py-1.5 text-[11px] ${valor === n ? 'border-[#d4a54a] text-[#f0cf86]' : 'border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600'}`}>
+        {n} dias
+      </button>
+    ))}
+  </div>
+);

@@ -8,6 +8,7 @@ export type FotoGaleria = { id: string; arquivo: string; alt: string; grande: st
 export type DadosGaleria = {
   slug: string; cliente: string; titulo: string; data: string; prazo: string;
   fotosContratadas: number; faixas: FaixaPreco[]; capa?: string | null; real: boolean; bloqueada?: boolean;
+  status?: string; entregaDias?: number; impressos?: boolean;
 };
 
 export type FaixaPreco = { de: number; ate: number; preco: number };
