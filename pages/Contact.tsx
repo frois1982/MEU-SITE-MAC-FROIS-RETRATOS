@@ -286,6 +286,10 @@ export const Contact: React.FC = () => {
                 <span>Quero receber novidades e ofertas do Mac Frois por e-mail (opcional).</span>
               </label>
 
+              <p className="text-xs text-zinc-500 font-light">
+                Veja como seus dados são tratados na <a href="/politica-de-privacidade" target="_blank" rel="noopener" className="underline underline-offset-4 hover:text-gold-600">Política de Privacidade</a>.
+              </p>
+
               <Button 
                 type="submit" 
                 className="w-full shadow-lg flex items-center justify-center py-5 tracking-[0.3em]"

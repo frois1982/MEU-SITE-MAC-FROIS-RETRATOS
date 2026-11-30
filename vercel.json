@@ -18,6 +18,8 @@
           "rewrites": [
                       { "source": "/metodo-frois/(.*)", "destination": "/metodo-frois/$1" },
                       { "source": "/retratos-que-vendem", "destination": "/retratos-que-vendem.html" },
+                      { "source": "/politica-de-privacidade", "destination": "/politica-de-privacidade.html" },
+                      { "source": "/termos-de-uso", "destination": "/termos-de-uso.html" },
                       { "source": "/como-comecar-na-fotografia", "destination": "/como-comecar-na-fotografia/index.html" },
                       { "source": "/galeria/:slug", "destination": "/api/galeria?acao=pagina&slug=:slug" },
                       { "source": "/(.*)", "destination": "/index.html" }

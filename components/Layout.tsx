@@ -231,11 +231,18 @@ const Footer: React.FC = () => {
               </button>
             </form>
             {status === 'success' && <p className="text-gold-500 text-[10px] mt-2 animate-fade-in tracking-widest">INSCRIÇÃO REALIZADA.</p>}
+            <p className="text-zinc-500 text-xs mt-3 font-light">
+              Veja como seus dados são tratados na <a href="/politica-de-privacidade" className="underline underline-offset-4 hover:text-gold-500 transition-colors">Política de Privacidade</a>.
+            </p>
           </div>
         </div>
         <div className="border-t border-zinc-900 pt-8 flex flex-col md:flex-row justify-between items-center text-zinc-600 text-[10px] tracking-[0.2em] uppercase relative">
           <p>&copy; {new Date().getFullYear()} MAC FROIS. TODOS OS DIREITOS RESERVADOS. 
           </p>
+          <nav className="flex gap-6 mt-4 md:mt-0">
+            <a href="/politica-de-privacidade" className="hover:text-gold-500 transition-colors">Política de Privacidade</a>
+            <a href="/termos-de-uso" className="hover:text-gold-500 transition-colors">Termos de Uso</a>
+          </nav>
           <div className="flex items-center mt-4 md:mt-0 italic opacity-50">
              <Camera size={12} className="mr-2" />
              <span>A verdade é o único filtro que importa.</span>
