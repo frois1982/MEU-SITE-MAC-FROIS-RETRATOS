@@ -1,6 +1,6 @@
 // Entrega: a galeria final do cliente, com download das fotos tratadas.
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Check, Volume2, VolumeX, Film, LayoutGrid, GalleryVerticalEnd, FolderDown, X, Clock, Lock, Star, MessageCircle, Loader2 } from 'lucide-react';
+import { Download, Check, Volume2, VolumeX, Film, LayoutGrid, GalleryVerticalEnd, FolderDown, X, Clock, Lock, Star, MessageCircle, Loader2, Frame } from 'lucide-react';
 import { trilha } from '../galeria/trilha';
 import { LINK_AVALIACAO_GOOGLE } from '../../components/AvalieGoogle';
 import type { DadosEntrega, Foto } from './tipos';
@@ -101,7 +101,7 @@ export const Encerrada: React.FC<{ fundo?: string }> = ({ fundo }) => (
 );
 
 /** aoBaixar: avisa o servidor que o cliente iniciou um download (códigos das fotos, ou "zip"). Só informa; nunca atrapalha o download. */
-export const Exposicao: React.FC<{ d: DadosEntrega; extra?: React.ReactNode; aoBaixar?: (ids: string[]) => void }> = ({ d, extra, aoBaixar }) => {
+export const Exposicao: React.FC<{ d: DadosEntrega; extra?: React.ReactNode; aoBaixar?: (ids: string[]) => void; aoQuadros?: () => void }> = ({ d, extra, aoBaixar, aoQuadros }) => {
   const FOTOS = d.fotos, SALAS = d.salas;
   const pasta = (f: Foto) => `${f.sala + 1} - ${SALAS[f.sala].nome}`;
   const [entrou, setEntrou] = useState(false);
@@ -208,7 +208,9 @@ export const Exposicao: React.FC<{ d: DadosEntrega; extra?: React.ReactNode; aoB
         <p className="gal-caps text-[#d4a54a] mt-5">Mac Frois</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <a className="ent-botao-linha" href={LINK_AVALIACAO_GOOGLE} target="_blank" rel="noreferrer"><Star size={14} /> Avaliar no Google</a>
-          <a className="ent-botao-linha" href={WHATSAPP} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Quero quadros ou álbum</a>
+          {aoQuadros
+            ? <button className="ent-botao-linha" onClick={aoQuadros}><Frame size={14} /> Quero quadros ou álbum</button>
+            : <a className="ent-botao-linha" href={WHATSAPP} target="_blank" rel="noreferrer"><MessageCircle size={14} /> Quero quadros ou álbum</a>}
         </div>
       </section>
 

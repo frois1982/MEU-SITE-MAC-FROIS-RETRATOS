@@ -6,6 +6,7 @@ import { api, botao, botaoLinha, campo, linkEstavel, linkWhats } from './comum';
 import { Cabecalho, Cartoes, FundoVivo, Mini, simples } from './Painel';
 import { Clientes } from './Clientes';
 import { Entregas } from './Entregas';
+import { MenuGaleria } from './MenuGaleria';
 import { EditarPrazo, AtalhosPrazo, PrazoEntrega } from './Prazo';
 import { RegistrarEscolha } from './RegistrarEscolha';
 import { Enviada } from './Enviada';
@@ -180,7 +181,7 @@ const Lista: React.FC = () => {
       <div className="mt-3 flex gap-2">
         {(['ativas', 'arquivadas'] as const).map((a) => (
           <button key={a} onClick={() => { setAba(a); setFiltro(''); setBusca(''); }} className={`px-4 py-2 text-[11px] uppercase tracking-[0.2em] border bg-black/60 ${aba === a && !filtro && !termo ? 'border-[#d4a54a] text-[#f0cf86]' : 'border-zinc-800 text-zinc-500 hover:text-zinc-300'}`}>
-            {a === 'ativas' ? 'Ativas' : `Arquivadas (${arquivadas})`}
+            {a === 'ativas' ? 'Ativas' : `Lixeira (${arquivadas})`}
           </button>
         ))}
       </div>
@@ -209,6 +210,7 @@ const Lista: React.FC = () => {
               {aguardando && g.status !== 'enviada' && <span className="text-[10px] uppercase tracking-[0.15em] text-amber-300">Pagamento pendente</span>}
               {pagos > 0 && <span className="text-xs text-emerald-300">{brl(pagos)} recebido</span>}
               <Selo s={g.status === 'enviada' && aguardando ? 'falta_pagar' : g.status} />
+              <MenuGaleria id={g.id} nome={g.cliente_nome} status={g.status} aoMudar={atualizar} />
             </Link>
           );
         })}

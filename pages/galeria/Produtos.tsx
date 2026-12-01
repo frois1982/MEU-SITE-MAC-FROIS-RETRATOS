@@ -308,7 +308,10 @@ export const Produtos: React.FC<{
   carrinho: Carrinho;
   setCarrinho: (c: Carrinho) => void;
   onContinuar: () => void;
-}> = ({ destaque, escolhidas, todas, cliente, carrinho, setCarrinho, onContinuar }) => {
+  /** Loja depois da entrega: só quadros e álbum, sem "seguir só com as fotos"; o cliente escolhe as fotos pelo seletor. */
+  modoLoja?: boolean;
+  seletor?: React.ReactNode;
+}> = ({ destaque, escolhidas, todas, cliente, carrinho, setCarrinho, onContinuar, modoLoja, seletor }) => {
   const [aba, setAba] = useState<Aba>('quadro');
   const [tamanho, setTamanho] = useState(carrinho.quadro?.tamanho ?? 'q50');
   const [acabamento, setAcabamento] = useState(carrinho.quadro?.acabamento ?? 'preto');
@@ -360,12 +363,12 @@ export const Produtos: React.FC<{
         <p className="mt-4 text-sm text-zinc-400 max-w-xl mx-auto font-light leading-relaxed">
           Veja como ela fica na parede, do jeito que vai chegar até você. Impressão fine art, acabamento feito à mão.
         </p>
-        <p className="mt-5 text-xs text-zinc-500">
+        {!modoLoja && <p className="mt-5 text-xs text-zinc-500">
           É opcional: as fotos do seu pacote já estão garantidas.{' '}
           <button onClick={seguirSemProdutos} className="text-zinc-300 hover:text-white underline underline-offset-4 decoration-zinc-600">
             Seguir só com as minhas fotos
           </button>
-        </p>
+        </p>}
       </div>
 
       <div className="flex justify-center gap-2 mb-6" role="tablist">
@@ -382,6 +385,8 @@ export const Produtos: React.FC<{
           </button>
         ))}
       </div>
+
+      {seletor}
 
       {aba === 'quadro' && (
         <div className="grid md:grid-cols-[1.6fr_1fr] gap-6 md:gap-10 items-start">
@@ -458,19 +463,20 @@ export const Produtos: React.FC<{
             {adicionados.length === 0 ? (
               <>
                 <p className="text-sm text-white">Nenhum produto adicionado</p>
-                <p className="text-[11px] text-zinc-500 mt-0.5">Produtos são opcionais. Escolha só o que fizer sentido para você.</p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">{modoLoja ? 'Escolha o quadro, os mini-quadros ou o álbum.' : 'Produtos são opcionais. Escolha só o que fizer sentido para você.'}</p>
               </>
             ) : (
               <>
                 <p className="text-sm text-white">{adicionados.length} produto{adicionados.length > 1 ? 's' : ''} no pedido · <span className="text-[#f0cf86]">{brl(totalProdutos)}</span></p>
-                <button onClick={seguirSemProdutos} className="text-[11px] text-zinc-500 hover:text-zinc-200 underline underline-offset-4 decoration-zinc-700 mt-0.5">
-                  Tirar todos e seguir só com as fotos
+                <button onClick={modoLoja ? () => setCarrinho({}) : seguirSemProdutos} className="text-[11px] text-zinc-500 hover:text-zinc-200 underline underline-offset-4 decoration-zinc-700 mt-0.5">
+                  {modoLoja ? 'Tirar todos' : 'Tirar todos e seguir só com as fotos'}
                 </button>
               </>
             )}
           </div>
-          <button onClick={onContinuar} className="shrink-0 ml-auto bg-white text-black px-5 md:px-8 py-4 text-[10px] md:text-[11px] font-semibold uppercase tracking-[0.25em] hover:bg-[#f0cf86] transition-colors">
-            {adicionados.length === 0 ? 'Continuar só com as fotos' : 'Revisar meu pedido'}
+          <button onClick={onContinuar} disabled={!!modoLoja && adicionados.length === 0}
+            className="shrink-0 ml-auto bg-white text-black px-5 md:px-8 py-4 text-[10px] md:text-[11px] font-semibold uppercase tracking-[0.25em] hover:bg-[#f0cf86] transition-colors disabled:opacity-40 disabled:hover:bg-white">
+            {adicionados.length === 0 ? (modoLoja ? 'Revisar meu pedido' : 'Continuar só com as fotos') : 'Revisar meu pedido'}
           </button>
         </div>
       </div>

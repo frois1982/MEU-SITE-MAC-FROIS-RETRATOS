@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, X, ChevronLeft, ChevronRight, Volume2, VolumeX, ArrowRight, Check, MessageCircle } from 'lucide-react';
+import { Heart, X, ChevronLeft, ChevronRight, Volume2, VolumeX, ArrowRight, Check, MessageCircle, Star } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import {
   FOTOS_DEMO, DADOS_DEMO, FotoGaleria, DadosGaleria, brl, precoPorFoto, proximaFaixa,
@@ -8,8 +8,8 @@ import {
 import { codigoPedido, ehImpresso } from '../../lib/pedido';
 import type { OpcaoCartao } from '../../lib/cartao';
 import { PagamentoAsaas } from './PagamentoAsaas';
-import { Obrigado } from './Obrigado';
 import { montarEntrega, type EntregaDaApi } from '../entrega/tipos';
+import { Obrigado, ObrigadoImpressos } from './Obrigado';
 import { Despedida } from './Despedida';
 import { trilha } from './trilha';
 import { Produtos, Carrinho } from './Produtos';
@@ -261,9 +261,9 @@ const Escolha: React.FC<{ escolhidas: string[]; alternar: (id: string) => void; 
 /* ——— 3/4. Pedido e confirmação ——— */
 type ItemPedido = { nome: string; detalhe: string; valor: number };
 
-const montarItens = (escolhidas: string[], carrinho: Carrinho): ItemPedido[] => {
-  const itens: ItemPedido[] = [{ nome: `Pacote ${g.fotosContratadas} fotos`, detalhe: 'Já contratado', valor: 0 }];
-  const extras = Math.max(0, escolhidas.length - g.fotosContratadas);
+const montarItens = (escolhidas: string[], carrinho: Carrinho, somenteImpressos = false): ItemPedido[] => {
+  const itens: ItemPedido[] = somenteImpressos ? [] : [{ nome: `Pacote ${g.fotosContratadas} fotos`, detalhe: 'Já contratado', valor: 0 }];
+  const extras = somenteImpressos ? 0 : Math.max(0, escolhidas.length - g.fotosContratadas);
   if (extras) {
     const p = precoPorFoto(extras, g.faixas);
     itens.push({ nome: `${extras} foto${extras > 1 ? 's' : ''} extra${extras > 1 ? 's' : ''}`, detalhe: `${brl(p)} cada`, valor: extras * p });
@@ -281,7 +281,7 @@ const montarItens = (escolhidas: string[], carrinho: Carrinho): ItemPedido[] => 
   return itens;
 };
 
-const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: (itens: ItemPedido[], aprovado?: boolean) => void; voltar: () => void; onFinalizar: (codigo: string, total: number) => void }> = ({ itensLocais, carrinho, onPago, voltar, onFinalizar }) => {
+const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: (itens: ItemPedido[], aprovado?: boolean) => void; voltar: () => void; onFinalizar: (codigo: string, total: number) => void; impressos?: boolean }> = ({ itensLocais, carrinho, onPago, voltar, onFinalizar, impressos }) => {
   const [forma, setForma] = useState<'pix' | 'cartao'>('pix');
   const [cobrancaNaTela, setCobrancaNaTela] = useState(false); // com o QR ou o cartão abertos, some a escolha do alto
   // Na galeria real o pedido (itens, total e código do Pix) é montado pelo SERVIDOR; no demo, aqui mesmo.
@@ -315,7 +315,7 @@ const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: 
     <section className="max-w-5xl mx-auto px-4 md:px-8 pt-28 pb-24">
       <div className="text-center mb-10 ab-surge">
         <p className="gal-caps text-[#d4a54a]">Finalizar</p>
-        <h2 className="gal-serif text-4xl md:text-6xl text-white mt-4">Seu pedido</h2>
+        <h2 className="gal-serif text-4xl md:text-6xl text-white mt-4">{impressos ? 'Seus quadros e álbum' : 'Seu pedido'}</h2>
       </div>
       <div className="grid md:grid-cols-2 gap-8">
         <div className="border border-zinc-800 p-6 md:p-8">
@@ -358,8 +358,8 @@ const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: 
                   <p className="text-zinc-300 text-sm leading-relaxed">O pagamento pelo site está indisponível no momento. Sua seleção está salva: fale comigo agora ou clique em Finalizar, que eu entro em contato.</p>
                   <a href={`https://wa.me/5548996231894?text=${encodeURIComponent(`Olá, Mac! Quero pagar o pedido ${codigo}.`)}`} target="_blank" rel="noopener noreferrer"
                     className="mt-8 inline-flex items-center gap-2 bg-white text-black px-8 py-4 text-[11px] font-semibold uppercase tracking-[0.3em] hover:bg-[#f0cf86]"><MessageCircle size={14} /> Falar com o Mac</a>
-                  <button onClick={() => onFinalizar(codigo, total)}
-                    className="mt-4 mx-auto block border border-zinc-700 px-10 py-4 text-[11px] font-semibold uppercase tracking-[0.3em] text-zinc-200 hover:border-[#d4a54a] hover:text-[#f0cf86]">Finalizar</button>
+                  {!impressos && <button onClick={() => onFinalizar(codigo, total)}
+                    className="mt-4 mx-auto block border border-zinc-700 px-10 py-4 text-[11px] font-semibold uppercase tracking-[0.3em] text-zinc-200 hover:border-[#d4a54a] hover:text-[#f0cf86]">Finalizar</button>}
                 </div>
               ) : (
                 <div className="text-center py-6">
@@ -375,6 +375,33 @@ const Pedido: React.FC<{ itensLocais: ItemPedido[]; carrinho: Carrinho; onPago: 
     </section>
   );
 };
+
+/* ——— Quadros e álbum depois da entrega ——— */
+const SeletorFotos: React.FC<{ fotos: FotoGaleria[]; marcadas: string[]; quadro: string; alternar: (id: string) => void; usarNoQuadro: (id: string) => void }> = ({ fotos, marcadas, quadro, alternar, usarNoQuadro }) => (
+  <div className="mb-8 border border-zinc-800 p-4 md:p-5">
+    <p className="gal-caps text-[#d4a54a]">Suas fotos nas peças</p>
+    <p className="text-xs text-zinc-400 mt-2 leading-relaxed">Toque nas fotos que quer nos mini-quadros e no álbum. A estrela escolhe a foto do quadro. A prévia acima muda na hora.</p>
+    <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
+      {fotos.map((f) => {
+        const on = marcadas.includes(f.id);
+        return (
+          <div key={f.id} className="relative shrink-0">
+            <button onClick={() => alternar(f.id)} aria-pressed={on} aria-label={on ? 'Tirar das peças' : 'Usar nas peças'}
+              className={`block w-[72px] h-24 overflow-hidden border-2 ${on ? 'border-[#d4a54a]' : 'border-transparent opacity-60 hover:opacity-100'}`}>
+              <img src={f.mini} alt="" className="w-full h-full object-cover" loading="lazy" draggable={false} />
+            </button>
+            {on && (
+              <button onClick={() => usarNoQuadro(f.id)} aria-label="Usar esta foto no quadro" title="Foto do quadro"
+                className={`absolute bottom-1 right-1 w-6 h-6 grid place-items-center rounded-full ${quadro === f.id ? 'bg-[#d4a54a] text-black' : 'bg-black/70 text-zinc-300'}`}>
+                <Star size={12} fill={quadro === f.id ? 'currentColor' : 'none'} />
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  </div>
+);
 
 /* ——— Página ——— */
 /* ——— Tela de senha (galeria protegida) ——— */
@@ -422,6 +449,11 @@ export const Galeria: React.FC = () => {
   const [aprovado, setAprovado] = useState(false);
   const [pendente, setPendente] = useState({ codigo: '', total: 0 });
   const [entrega, setEntrega] = useState<EntregaDaApi | { encerrada: true } | null>(null);
+  // Quadros e álbum comprados depois da entrega (só enquanto o download está aberto).
+  const [loja, setLoja] = useState<null | 'produtos' | 'pedido' | 'confirmado'>(null);
+  const [lojaFotos, setLojaFotos] = useState<string[] | null>(null);
+  const [lojaQuadro, setLojaQuadro] = useState<string | null>(null);
+  const [lojaAprovado, setLojaAprovado] = useState(false);
 
   const carregar = useCallback(async () => {
     if (slug === 'demo') { g = DADOS_DEMO; FOTOS = FOTOS_DEMO; setEstado('pronta'); return; }
@@ -486,12 +518,56 @@ export const Galeria: React.FC = () => {
   if (estado === 'erro') return <div className="gal"><Aviso titulo="Não foi possível abrir" texto="Houve uma falha de conexão. Atualize a página em alguns instantes." /></div>;
   const capa = FOTOS[0];
   // Fotos tratadas entregues: o mesmo link do cliente vira a exposição (ou o aviso de encerrada).
+  if (entrega && !entrega.encerrada && entrega.fotos.length && loja) {
+    const fl: FotoGaleria[] = entrega.fotos.map((f) => ({ id: f.id, arquivo: f.nome, alt: `Retrato de ${g.cliente}`, grande: f.grande, mini: f.mini }));
+    const marcadas = lojaFotos ?? fl.slice(0, 6).map((f) => f.id);
+    const escolhidasLoja = marcadas.map((id) => fl.find((f) => f.id === id)!).filter(Boolean);
+    const destaqueLoja = fl.find((f) => f.id === lojaQuadro) ?? escolhidasLoja[0] ?? fl[0];
+    const ate = new Date(entrega.ate).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
+    const itensLoja = montarItens([], carrinho, true);
+    const irLoja = (e: 'produtos' | 'pedido' | 'confirmado') => { setLoja(e); window.scrollTo({ top: 0 }); };
+    return (
+      <div className="gal">
+        {loja !== 'confirmado' && (
+          <>
+            <header className="fixed top-0 inset-x-0 z-50 bg-black/90 backdrop-blur-md border-b border-white/5">
+              <div className="max-w-7xl mx-auto px-4 md:px-8 h-20 flex items-center justify-between gap-4">
+                <button onClick={() => (loja === 'pedido' ? irLoja('produtos') : setLoja(null))} className="gal-caps text-zinc-300 hover:text-white whitespace-nowrap">
+                  ← {loja === 'pedido' ? 'Voltar' : 'Minhas fotos'}
+                </button>
+                <p className="font-serif text-lg tracking-tight text-white leading-none">MAC <span className="text-[#d4a54a]">FROIS</span></p>
+                <BotaoSom />
+              </div>
+            </header>
+            <p className="fixed top-20 inset-x-0 z-40 bg-[#17140f] border-b border-[#d4a54a]/40 text-center text-[11px] leading-snug text-[#f0cf86] px-4 py-1.5">
+              Seu download das fotos fica aberto até {ate}. Pode comprar agora e voltar para baixar.
+            </p>
+          </>
+        )}
+        {loja === 'produtos' && (
+          <Produtos modoLoja destaque={destaqueLoja} escolhidas={escolhidasLoja} todas={fl} cliente={g.cliente} carrinho={carrinho} setCarrinho={setCarrinho}
+            onContinuar={() => irLoja('pedido')}
+            seletor={<SeletorFotos fotos={fl} marcadas={marcadas} quadro={destaqueLoja.id}
+              alternar={(id) => setLojaFotos(marcadas.includes(id) ? marcadas.filter((x) => x !== id) : [...marcadas, id])}
+              usarNoQuadro={(id) => setLojaQuadro(id)} />} />
+        )}
+        {loja === 'pedido' && (
+          <Pedido impressos itensLocais={itensLoja} carrinho={carrinho} voltar={() => irLoja('produtos')} onFinalizar={() => irLoja('confirmado')}
+            onPago={(itens, pagoAprovado) => { setLojaAprovado(!!pagoAprovado); setItensFinais(itens); trilha.climax(); irLoja('confirmado'); }} />
+        )}
+        {loja === 'confirmado' && (
+          <ObrigadoImpressos cliente={g.cliente} foto={destaqueLoja} itens={(itensFinais ?? itensLoja).filter((i) => ehImpresso(i.nome))} ate={entrega.ate} aprovado={lojaAprovado}
+            aoVoltar={() => { setCarrinho({}); setItensFinais(null); setLoja(null); window.scrollTo({ top: 0 }); }} />
+        )}
+      </div>
+    );
+  }
   if (entrega) {
     return (
       <React.Suspense fallback={<div className="gal grid place-items-center"><p className="gal-caps text-zinc-600">Preparando a sua exposição…</p></div>}>
         {entrega.encerrada || !entrega.fotos.length
           ? <main className="gal ent"><Encerrada fundo={capa?.grande} /></main>
-          : <Exposicao d={montarEntrega(entrega, g.cliente, g.titulo)}
+          : <Exposicao d={montarEntrega(entrega, g.cliente, g.titulo)} aoQuadros={g.real ? () => { setLoja('produtos'); window.scrollTo({ top: 0 }); } : undefined}
               aoBaixar={(arquivos) => { fetch('/api/galeria?acao=baixou', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: g.slug, arquivos }) }).catch(() => {}); }} />}
       </React.Suspense>
     );

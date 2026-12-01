@@ -11,9 +11,13 @@ export type CarrinhoPedido = {
 
 export type ItemCalculado = { nome: string; detalhe: string; valor: number };
 
-export const calcularPedido = (selecionadas: number, contratadas: number, faixas: FaixaPreco[], carrinho: CarrinhoPedido) => {
-  const itens: ItemCalculado[] = [{ nome: `Pacote ${contratadas} fotos`, detalhe: 'Já contratado', valor: 0 }];
-  const extras = Math.max(0, selecionadas - contratadas);
+/**
+ * somenteImpressos: pedido de quadros e álbum feito depois da entrega. Não tem pacote nem fotos extras:
+ * só os produtos escolhidos (pode vir vazio, e quem chama recusa).
+ */
+export const calcularPedido = (selecionadas: number, contratadas: number, faixas: FaixaPreco[], carrinho: CarrinhoPedido, somenteImpressos = false) => {
+  const itens: ItemCalculado[] = somenteImpressos ? [] : [{ nome: `Pacote ${contratadas} fotos`, detalhe: 'Já contratado', valor: 0 }];
+  const extras = somenteImpressos ? 0 : Math.max(0, selecionadas - contratadas);
   if (extras) {
     const p = precoPorFoto(extras, faixas);
     itens.push({ nome: `${extras} foto${extras > 1 ? 's' : ''} extra${extras > 1 ? 's' : ''}`, detalhe: `R$ ${p} cada`, valor: extras * p });

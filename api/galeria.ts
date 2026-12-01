@@ -7,6 +7,7 @@ import { opcoesCartao, documentoValido } from '../lib/cartao.js';
 import { asaasConfigurado, taxasCartao, criarCobranca, cancelarCobranca, qrPix } from '../servidor/asaas.js';
 import { sincronizarCobranca, descartarCobranca } from '../servidor/pagamentos.js';
 import { entregaDoCliente, fotoApagada, registrarDownload } from '../servidor/entregas.js';
+import { entregaAberta } from '../servidor/impressos.js';
 
 export const config = { runtime: 'nodejs' };
 
@@ -139,7 +140,14 @@ export default async function handler(req: any, res: any) {
     catch (e: any) { console.error('[cobranca_status]', e.message); return erro(res, 502, 'Não consegui consultar o pagamento agora.'); }
   }
 
-  if (bloqueada) return erro(res, 409, 'Sua seleção já foi enviada. Fale com o Mac para alterar.');
+  // Depois da entrega, enquanto o download está aberto, o cliente ainda pode comprar quadros e álbum (só eles).
+  let impressos = false;
+  if (g.status === 'entregue' && ['pedido', 'cobrar', 'concluir'].includes(acao)) {
+    const { data: linha } = await banco.from('entregas').select('status, expira_em').eq('galeria_id', g.id).maybeSingle();
+    if (!entregaAberta(linha)) return erro(res, 409, 'O prazo desta entrega terminou. Fale com o Mac para pedir quadros ou álbum.');
+    impressos = true;
+  }
+  if (bloqueada && !impressos) return erro(res, 409, 'Sua seleção já foi enviada. Fale com o Mac para alterar.');
 
   if (acao === 'selecionar') {
     const fotoId = String(corpo.foto_id || '');
@@ -158,8 +166,9 @@ export default async function handler(req: any, res: any) {
   if (acao === 'pedido') {
     const { count } = await banco.from('selecoes').select('foto_id', { count: 'exact', head: true }).eq('galeria_id', g.id);
     const selecionadas = count || 0;
-    if (selecionadas < g.fotos_contratadas) return erro(res, 400, `Escolha pelo menos ${g.fotos_contratadas} fotos.`);
-    const { itens, total } = calcularPedido(selecionadas, g.fotos_contratadas, g.faixas, corpo.carrinho || {});
+    if (!impressos && selecionadas < g.fotos_contratadas) return erro(res, 400, `Escolha pelo menos ${g.fotos_contratadas} fotos.`);
+    const { itens, total } = calcularPedido(selecionadas, g.fotos_contratadas, g.faixas, corpo.carrinho || {}, impressos);
+    if (impressos && (!itens.length || total <= 0)) return erro(res, 400, 'Escolha pelo menos um quadro, mini-quadros ou o álbum.');
     const responder = async (p: any) => {
       let cartao = null;
       if (asaasConfigurado() && Number(p.total) > 0) {
@@ -201,7 +210,7 @@ export default async function handler(req: any, res: any) {
     }
     if (error) return erro(res, 500, error.message);
     // Sem pagamento pelo site, o Mac precisa saber logo que o cliente chegou ao fim da escolha.
-    if (total > 0 && !asaasConfigurado()) await avisarSelecao(g.id, 'falta_pagar');
+    if (total > 0 && !asaasConfigurado() && !impressos) await avisarSelecao(g.id, 'falta_pagar');
     return responder(p);
   }
 
@@ -252,6 +261,7 @@ export default async function handler(req: any, res: any) {
     if (!p) return erro(res, 404, 'Pedido não encontrado.');
     // Só um pedido pago (ou sem custo) fecha a seleção.
     if (p.status !== 'pago') return erro(res, 409, 'O pagamento ainda não foi confirmado.');
+    if (impressos) return res.status(200).json({ ok: true }); // a galeria já está entregue; nada a fechar
     const { data: fechou } = await banco.from('galerias').update({ status: 'selecao_finalizada' })
       .eq('id', g.id).in('status', ['rascunho', 'enviada']).select('id');
     if (fechou?.length) await avisarSelecao(g.id, 'concluida');

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Search } from 'lucide-react';
 import { EntregaPainel } from './EntregaPainel';
+import { MenuGaleria } from './MenuGaleria';
 import { api, botaoLinha, campo, linkEstavel } from './comum';
 import { Cabecalho, Cartoes, Mini, simples } from './Painel';
 
@@ -134,6 +135,7 @@ const ListaDeEntregas: React.FC = () => {
                   </div>
                 </div>
                 <span className={`text-xs ${l.situacao === 'aberta' && faltam(l.expira_em!) <= 2 ? 'text-amber-300' : 'text-zinc-400'}`}>{detalhe(l)}</span>
+                <MenuGaleria id={l.id} nome={l.cliente_nome} status={l.status} aoMudar={carregar} />
               </Link>
             ))}
           </div>
