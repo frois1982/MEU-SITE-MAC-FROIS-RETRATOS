@@ -21,6 +21,8 @@ export type Servicos = {
   configurado?: () => boolean;
   /** Grava um arquivo no armazenamento a partir do servidor (nos testes, é simulado). */
   gravarCopia?: (chave: string, dados: Uint8Array) => Promise<void>;
+  /** Marca d'água e redução da prévia da seleção (nos testes, é simulada; no site, vale marcarSelecao). */
+  marcar?: (jpg: Buffer) => Promise<Buffer>;
 };
 
 const FIM_DA_GUARDA = 'O prazo de guarda desta entrega acabou: as cópias são apagadas e não dá para reabrir.';
@@ -254,10 +256,13 @@ export const situacaoEntrega = (
 
 /** A aba Entregas do painel. Apenas lê: nada é alterado. */
 export const listarEntregas = async (banco: any, agora = Date.now()) => {
-  const [g, e] = await Promise.all([
+  const colunas = 'galeria_id, pasta_nome, arquivos, status, liberada_em, expira_em, apagar_em';
+  const [g, comDownloads] = await Promise.all([
     banco.from('galerias').select('id, cliente_nome, titulo, status, criada_em, capa_foto_id, cliente_whatsapp').order('criada_em', { ascending: false }),
-    banco.from('entregas').select('galeria_id, pasta_nome, arquivos, status, liberada_em, expira_em, apagar_em'),
+    banco.from('entregas').select(`${colunas}, baixou_em, baixou_ultimo, baixadas`),
   ]);
+  // Sem as colunas de download (supabase/006_downloads.sql ainda não aplicado) a lista continua funcionando, sem os downloads.
+  const e = comDownloads.error && !semTabela(comDownloads.error) ? await banco.from('entregas').select(colunas) : comDownloads;
   if (g.error) throw new Error(g.error.message);
   if (e.error && !semTabela(e.error)) throw new Error(e.error.message);
   const porGaleria = new Map<string, LinhaEntrega>((e.data || []).map((l: LinhaEntrega) => [l.galeria_id, l]));
@@ -269,6 +274,7 @@ export const listarEntregas = async (banco: any, agora = Date.now()) => {
       ...x, situacao,
       pasta: l?.pasta_nome ?? null, fotos: l ? l.arquivos.filter((a) => a.tipo === 'foto').length : null,
       liberada_em: l?.liberada_em ?? null, expira_em: l?.expira_em ?? null, apagar_em: l?.apagar_em ?? null,
+      baixou_em: l?.baixou_em ?? null, baixou_ultimo: l?.baixou_ultimo ?? null, baixadas: l?.baixadas?.length ?? 0,
     }];
   });
 };

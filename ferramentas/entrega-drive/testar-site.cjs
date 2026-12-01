@@ -5,7 +5,7 @@ const path = require('path'), assert = require('assert'), esbuild = require('esb
 const { mundo } = require('./drive-de-mentira.cjs');
 
 const compilar = (arq) => {
-  const saida = esbuild.buildSync({ entryPoints: [path.join(__dirname, '../..', arq)], bundle: true, platform: 'node', format: 'cjs', write: false }).outputFiles[0].text;
+  const saida = esbuild.buildSync({ entryPoints: [path.join(__dirname, '../..', arq)], bundle: true, platform: 'node', format: 'cjs', write: false, external: ['sharp'] }).outputFiles[0].text;
   const modulo = { exports: {} };
   new Function('module', 'exports', 'require', saida)(modulo, modulo.exports, require);
   return modulo.exports;
@@ -13,6 +13,8 @@ const compilar = (arq) => {
 const painel = compilar('servidor/entregas-painel.ts');
 const base = compilar('servidor/entregas.ts');
 const escolhaDrive = compilar('servidor/escolha-drive.ts');
+const marca = compilar('servidor/marca-dagua.ts');
+const sharp = require('sharp');
 
 /** Só o que o código usa do Supabase. "semTabela" imita o banco antes do arquivo 005. */
 const bancoFalso = ({ semTabela = false } = {}) => {
@@ -314,6 +316,7 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     c.m.ctx.UrlFetchApp = { fetch: (url) => { pedidos.push(url); const l = url.endsWith('=s640') ? 640 : 1600; return { getResponseCode: () => 200, getContent: () => [...Buffer.from(jpeg(l, Math.round(l * 2 / 3)), 'base64')] }; } };
     c.m.ctx.UrlFetchApp.fetchAll = (l) => l.map((p) => c.m.ctx.UrlFetchApp.fetch(p.url, p));
     c.s.gravarCopia = async (chave) => { gravadas.push(chave); };
+    c.s.marcar = async (jpg) => jpg; // os "JPG" do Drive de mentira são só cabeçalhos; a marca de verdade é testada à parte
     const rodar = (acao, corpo = {}) => escolhaDrive.acaoDrive(acao, 'g3', corpo, c.s);
     const daGaleria = () => c.banco.tabelas.fotos.filter((f) => f.galeria_id === 'g3').sort((x, y) => x.ordem - y.ordem);
     const importarTudo = async () => { let r; for (let i = 0; i < 20; i++) { r = await rodar('drive_importar'); if (!r.faltam) return r; } throw new Error('não terminou'); };
@@ -435,6 +438,53 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     c.banco.tabelas.entregas[0].expira_em = '2020-01-01T00:00:00.000Z'; await recusa(pedir(), 409, /Libere/);
     await c.fazer('entrega_encerrar'); await recusa(pedir(), 409, /Libere/);
     assert.equal(mandados.length, 2);
+  });
+
+  await caso('marca d\'água: a prévia da seleção sai com no máximo 1100 px, com a marca gravada e no mesmo formato', async () => {
+    const original = await sharp({ create: { width: 1600, height: 1067, channels: 3, background: { r: 120, g: 140, b: 110 } } }).jpeg().toBuffer();
+    const marcada = await marca.marcarSelecao(original);
+    const lida = await sharp(marcada).metadata();
+    assert.equal(lida.format, 'jpeg'); assert.equal(Math.max(lida.width, lida.height), marca.LADO_DA_SELECAO);
+    assert.ok(Math.abs(lida.width / lida.height - 1600 / 1067) < 0.01, 'mantém a proporção');
+    const semMarca = await sharp(original).resize({ width: 1100 }).jpeg({ quality: 80 }).toBuffer();
+    const a = await sharp(marcada).raw().toBuffer(), b = await sharp(semMarca).raw().toBuffer();
+    let diferentes = 0; for (let i = 0; i < a.length; i += 97) if (Math.abs(a[i] - b[i]) > 12) diferentes++;
+    assert.ok(diferentes / (a.length / 97) > 0.03, 'a marca aparece em várias partes da foto: ' + diferentes);
+    const pequena = await sharp({ create: { width: 500, height: 400, channels: 3, background: '#888' } }).jpeg().toBuffer();
+    assert.equal((await sharp(await marca.marcarSelecao(pequena)).metadata()).width, 500, 'foto pequena não é ampliada');
+  });
+
+  await caso('importar da Escolha: grava a prévia marcada e deixa a miniatura como está', async () => {
+    const c = ensaio(NOMES.slice(0, 2)); const vistos = [];
+    c.s.marcar = async (jpg) => { vistos.push(jpg.length); return jpg; };
+    await c.importarTudo();
+    assert.equal(vistos.length, 2, 'cada prévia passa pela marca');
+    assert.equal(c.gravadas.filter((k) => k.includes('/p/')).length, 2); assert.equal(c.gravadas.filter((k) => k.includes('/m/')).length, 2);
+    // Se a marca falhar, a foto NÃO entra na galeria (nunca fica uma prévia sem marca).
+    const d = ensaio(NOMES.slice(0, 1), 'Joana Souza'); d.s.marcar = async () => { throw new Error('sem memória'); };
+    await recusa(d.rodar('drive_importar'), 502, /marca d'água/); assert.equal(d.daGaleria().length, 0);
+  });
+
+  await caso('downloads do cliente: só com o download no ar, só códigos da própria entrega, sem repetir', async () => {
+    const c = cenario(); await c.fazer('entrega_pasta', { pasta_id: PASTA }); await c.previas(['f1', 'f2']);
+    const linha = c.banco.tabelas.entregas[0];
+    linha.baixadas = [];   // banco com as colunas de 006_downloads.sql
+    assert.deepEqual(await base.registrarDownload(c.banco, 'g1', [ID('f1')]), { registrado: 0 }, 'antes de liberar, nada é anotado');
+    await c.fazer('entrega_liberar', { dias: 5 });
+    assert.deepEqual(await base.registrarDownload(c.banco, 'g1', [ID('f1'), 'codigo-de-outra-entrega-123', 5, null]), { registrado: 1 });
+    assert.ok(linha.baixou_em && linha.baixou_ultimo); const primeiro = linha.baixou_em;
+    await base.registrarDownload(c.banco, 'g1', [ID('f1'), 'zip'], Date.now() + 5000);
+    assert.deepEqual([...linha.baixadas].sort(), [ID('f1'), 'zip'].sort()); assert.equal(linha.baixou_em, primeiro, 'o primeiro download não muda');
+    assert.deepEqual(await base.registrarDownload(c.banco, 'g1', 'lixo'), { registrado: 0 });
+    assert.deepEqual(await base.registrarDownload(c.banco, 'g1', [ID('f2')], Date.parse(linha.expira_em) + 1), { registrado: 0 }, 'prazo vencido');
+    const lista = await painel.listarEntregas(c.banco);
+    assert.deepEqual([lista[0].baixadas, !!lista[0].baixou_em], [2, true]);
+  });
+
+  await caso('downloads: banco sem as colunas novas não derruba a lista nem o cliente', async () => {
+    const c = cenario(); await c.fazer('entrega_pasta', { pasta_id: PASTA }); await c.previas(['f1', 'f2']); await c.fazer('entrega_liberar', { dias: 5 });
+    assert.deepEqual(await base.registrarDownload(c.banco, 'g1', [ID('f1')]), { registrado: 0 });
+    const lista = await painel.listarEntregas(c.banco); assert.equal(lista[0].baixadas, 0); assert.equal(lista[0].baixou_em, null);
   });
 
   console.log(`\n${total} testes passaram.`);

@@ -7,30 +7,36 @@ import { api, botaoLinha, campo, linkEstavel } from './comum';
 import { Cabecalho, Cartoes, Mini, simples } from './Painel';
 
 type Situacao = 'falta' | 'aberta' | 'encerrada' | 'fim';
+/** "baixou" não é uma fase: junta, entre as entregas no ar ou encerradas, as que o cliente já baixou. */
+type Grupo = Situacao | 'baixou';
 type Linha = {
   id: string; cliente_nome: string; titulo: string; status: string; capa: string | null; capa_foto_id: string | null;
   situacao: Situacao; pasta: string | null; fotos: number | null;
   liberada_em: string | null; expira_em: string | null; apagar_em: string | null;
+  baixou_em: string | null; baixou_ultimo: string | null; baixadas: number;
 };
 
-const GRUPOS: { id: Situacao; titulo: string; rotulo: string; cor: string }[] = [
+const GRUPOS: { id: Grupo; titulo: string; rotulo: string; cor: string; soFiltro?: boolean }[] = [
   { id: 'falta', titulo: 'Falta entregar', rotulo: 'Falta entregar', cor: 'text-amber-300' },
-  { id: 'aberta', titulo: 'Download no ar', rotulo: 'No ar', cor: 'text-emerald-300' },
-  { id: 'encerrada', titulo: 'Entregues · download encerrado', rotulo: 'Encerradas', cor: 'text-white' },
-  { id: 'fim', titulo: 'Prazo de guarda terminado', rotulo: 'Fim da guarda', cor: 'text-zinc-400' },
+  { id: 'aberta', titulo: 'Fotos entregues · download aberto para o cliente', rotulo: 'Fotos entregues', cor: 'text-emerald-300' },
+  { id: 'baixou', titulo: 'Downloads realizados · o cliente já baixou', rotulo: 'Downloads realizados', cor: 'text-sky-300', soFiltro: true },
+  { id: 'encerrada', titulo: 'Prazo de download encerrado', rotulo: 'Prazo de download encerrado', cor: 'text-white' },
+  { id: 'fim', titulo: 'Fim do prazo de segurança (90 dias)', rotulo: 'Fim do prazo de segurança (90 dias)', cor: 'text-zinc-400' },
 ];
+const pertence = (l: Linha, g: Grupo) => (g === 'baixou' ? !!l.baixou_em && (l.situacao === 'aberta' || l.situacao === 'encerrada') : l.situacao === g);
 
 const dia = (d: string) => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 /** Dias corridos até a data, no calendário do computador: 0 é hoje. */
 const faltam = (d: string) => Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
 const contagem = (d: string) => { const n = faltam(d); return n <= 0 ? 'termina hoje' : n === 1 ? 'termina amanhã' : `faltam ${n} dias`; };
 
+const baixou = (l: Linha) => (l.baixou_em ? ` · cliente baixou ${l.baixadas > 0 ? `${l.baixadas} item${l.baixadas === 1 ? '' : 'ns'}` : ''} (último em ${dia(l.baixou_ultimo || l.baixou_em)})` : '');
 const detalhe = (l: Linha): string => {
   if (l.situacao === 'falta') return l.pasta ? 'Pasta do Drive ligada · falta liberar o download' : 'Cliente já escolheu · falta ligar a pasta das fotos tratadas';
-  if (l.situacao === 'aberta') return `Download até ${dia(l.expira_em!)} · ${contagem(l.expira_em!)}`;
+  if (l.situacao === 'aberta') return `Download até ${dia(l.expira_em!)} · ${contagem(l.expira_em!)}${baixou(l)}`;
   if (l.situacao === 'fim') return `Guarda terminou em ${dia(l.apagar_em!)}`;
   if (!l.liberada_em) return l.pasta ? 'Download encerrado' : 'Marcada como entregue (sem download pelo site)';
-  return `Entregue em ${dia(l.liberada_em)}${l.apagar_em ? ` · arquivos guardados até ${dia(l.apagar_em)}` : ''}`;
+  return `Entregue em ${dia(l.liberada_em)}${l.apagar_em ? ` · arquivos guardados até ${dia(l.apagar_em)}` : ''}${baixou(l)}`;
 };
 
 /** Uma entrega aberta: do "Tratamento" até o envio ao cliente. */
@@ -83,21 +89,21 @@ const ListaDeEntregas: React.FC = () => {
 
   const termo = simples(busca.trim());
   const achadas = (lista ?? []).filter((l) => !termo || simples(`${l.cliente_nome} ${l.titulo}`).includes(termo));
-  const grupos = GRUPOS.filter((g) => !filtro || g.id === filtro)
+  const grupos = GRUPOS.filter((g) => (filtro ? g.id === filtro : !g.soFiltro))
     .map((g) => ({
       ...g,
       // No ar: quem termina primeiro vem em cima. Nos outros grupos, a ordem é a das galerias mais recentes.
-      linhas: achadas.filter((l) => l.situacao === g.id).sort((a, b) => (g.id === 'aberta' ? String(a.expira_em).localeCompare(String(b.expira_em)) : 0)),
+      linhas: achadas.filter((l) => pertence(l, g.id)).sort((a, b) => (g.id === 'aberta' ? String(a.expira_em).localeCompare(String(b.expira_em)) : 0)),
     }))
     .filter((g) => g.linhas.length);
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-8 py-10">
-      <Cabecalho titulo="Entregas" texto="O que falta entregar, o que está no ar para o cliente e o que já foi encerrado."
+      <Cabecalho titulo="Entregas" texto="O que falta entregar, as fotos já entregues, o que o cliente já baixou e o que já foi encerrado."
         acao={<Link to="/estudio" className={botaoLinha}>Ver galerias</Link>} />
       <Cartoes ativo={filtro} onEscolher={setFiltro} itens={GRUPOS.map((g) => ({
         id: g.id, rotulo: g.rotulo, cor: g.cor, destaque: g.id === 'falta',
-        valor: lista ? lista.filter((l) => l.situacao === g.id).length : null,
+        valor: lista ? lista.filter((l) => pertence(l, g.id)).length : null,
       }))} />
 
       <label className="relative block mt-8">

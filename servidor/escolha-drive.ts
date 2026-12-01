@@ -5,6 +5,7 @@
 import { driveConfigurado, idDrive, medidasJpeg, pedirDrive, semTabela } from './entregas.js';
 import { gravadorDeCopias, Recusa, type Servicos } from './entregas-painel.js';
 import { chaveFoto } from './base.js';
+import { marcarSelecao } from './marca-dagua.js';
 
 const FOTOS_POR_PASSO = 6;
 const ACOES = ['drive_importar', 'drive_separar', 'drive_tratamento', 'drive_mover'];
@@ -114,13 +115,19 @@ export const acaoDrive = async (acao: string, galeriaId: string, corpo: any, s: 
   const copias = await chamar<{ id: string; grande: string; mini: string }[]>('escolha_miniaturas', { pasta: pastaId, ids: passo.map((f) => f.id) });
   const gravarCopia = gravadorDeCopias(s);
   // Confere todas e envia as cópias juntas; as linhas mantêm a ordem das fotos.
-  const prontas = passo.map((foto) => {
+  const marcar = s.marcar ?? marcarSelecao;
+  const prontas = await Promise.all(passo.map(async (foto) => {
     const c = copias.find((x) => x.id === foto.id);
-    const grande = Buffer.from(c?.grande || '', 'base64'), mini = Buffer.from(c?.mini || '', 'base64');
+    const original = Buffer.from(c?.grande || '', 'base64'), mini = Buffer.from(c?.mini || '', 'base64');
+    if (!medidasJpeg(original) || !medidasJpeg(mini)) throw new Recusa(502, `O Drive não devolveu uma imagem válida para ${foto.nome}.`);
+    // A prévia da seleção sai menor e com a marca d'água gravada; a miniatura (640 px) da grade fica como está.
+    let grande: Buffer;
+    try { grande = await marcar(original); }
+    catch (e: any) { console.error('[marca]', e.message); throw new Recusa(502, `Não consegui aplicar a marca d'água em ${foto.nome}.`); }
     const medidas = medidasJpeg(grande);
-    if (!medidas || !medidasJpeg(mini)) throw new Recusa(502, `O Drive não devolveu uma imagem válida para ${foto.nome}.`);
+    if (!medidas) throw new Recusa(502, `Não consegui aplicar a marca d'água em ${foto.nome}.`);
     return { foto, grande, mini, medidas };
-  });
+  }));
   await Promise.all(prontas.flatMap((p) => [
     gravarCopia(chaveFoto(galeriaId, 'p', p.foto.nome), p.grande),
     gravarCopia(chaveFoto(galeriaId, 'm', p.foto.nome), p.mini),

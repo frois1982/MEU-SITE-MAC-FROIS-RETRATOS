@@ -100,7 +100,8 @@ export const Encerrada: React.FC<{ fundo?: string }> = ({ fundo }) => (
   </section>
 );
 
-export const Exposicao: React.FC<{ d: DadosEntrega; extra?: React.ReactNode }> = ({ d, extra }) => {
+/** aoBaixar: avisa o servidor que o cliente iniciou um download (códigos das fotos, ou "zip"). Só informa; nunca atrapalha o download. */
+export const Exposicao: React.FC<{ d: DadosEntrega; extra?: React.ReactNode; aoBaixar?: (ids: string[]) => void }> = ({ d, extra, aoBaixar }) => {
   const FOTOS = d.fotos, SALAS = d.salas;
   const pasta = (f: Foto) => `${f.sala + 1} - ${SALAS[f.sala].nome}`;
   const [entrou, setEntrou] = useState(false);
@@ -115,7 +116,7 @@ export const Exposicao: React.FC<{ d: DadosEntrega; extra?: React.ReactNode }> =
   useEffect(() => { document.title = `${d.cliente} · Suas fotos · Mac Frois`; return () => trilha.parar(); }, [d.cliente]);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(''), 6000); return () => clearTimeout(t); }, [aviso]);
 
-  const anotar = (id: string) => setBaixadas((s) => new Set(s).add(id));
+  const anotar = (id: string) => { setBaixadas((s) => new Set(s).add(id)); aoBaixar?.([id]); };
   const acoes: Acoes = {
     marcadas, baixadas,
     marcar: (id) => setMarcadas((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }),
@@ -141,7 +142,7 @@ export const Exposicao: React.FC<{ d: DadosEntrega; extra?: React.ReactNode }> =
     try {
       setAndamento({ texto: 'Preparando a sua pasta', feitas: 0, total: FOTOS.length });
       await baixarPasta(FOTOS, pasta, (feitas) => setAndamento({ texto: 'Preparando a sua pasta', feitas, total: FOTOS.length }));
-      setBaixadas(new Set(FOTOS.map((f) => f.id)));
+      setBaixadas(new Set(FOTOS.map((f) => f.id))); aoBaixar?.(FOTOS.map((f) => f.id));
       setAviso('Pasta pronta: “Mac Frois - Suas Fotos.zip”. Abra o arquivo para extrair as fotos.');
     } catch { setAviso('Não consegui montar a pasta. Confira a internet e tente de novo.'); }
     finally { setAndamento(null); }
@@ -168,7 +169,7 @@ export const Exposicao: React.FC<{ d: DadosEntrega; extra?: React.ReactNode }> =
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {!d.zips && <button className="ent-botao" onClick={baixarTodas} disabled={!!andamento}><FolderDown size={15} /> Baixar todas em uma pasta</button>}
           {d.zips?.map((z) => (
-            <a key={z.url} className="ent-botao" href={z.url} rel="noreferrer">
+            <a key={z.url} className="ent-botao" href={z.url} rel="noreferrer" onClick={() => aoBaixar?.(['zip'])}>
               <FolderDown size={15} /> {d.zips!.length > 1 ? z.nome.replace(/\.zip$/i, '') : 'Baixar todas em um arquivo'} · {peso(z.tamanho)}
             </a>
           ))}

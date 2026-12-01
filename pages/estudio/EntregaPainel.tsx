@@ -21,6 +21,13 @@ const sobrasDaMudanca = (m: Mudanca) => [
   m.repetidas.length ? `Ficaram no “Tratamento” por haver duas com o mesmo nome: ${lista(m.repetidas)}.` : '',
   m.outros.length ? `Ficaram no “Tratamento” por não serem .jpg: ${lista(m.outros)}.` : '',
 ].filter(Boolean);
+const dataHora = (d: string) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+/** "O cliente já baixou ..." a partir do que o site anotou (fotos e/ou o arquivo único). */
+const resumoDownload = (e: { baixadas?: string[] | null; baixou_em: string; baixou_ultimo?: string | null }) => {
+  const fotos = (e.baixadas ?? []).filter((x) => x !== 'zip').length;
+  const partes = [(e.baixadas ?? []).includes('zip') ? 'o arquivo único (ZIP)' : '', fotos ? `${fotos} foto${fotos === 1 ? '' : 's'}` : ''].filter(Boolean);
+  return `O cliente já baixou ${partes.join(' e ') || 'fotos'} · primeiro download em ${dataHora(e.baixou_em)}, último em ${dataHora(e.baixou_ultimo || e.baixou_em)}.`;
+};
 const dia = (d: string) => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const tamanho = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
 
@@ -303,6 +310,9 @@ Mac Frois` : '';
             <div className="mt-5 border-t border-zinc-900 pt-4">
               <p className="inline-flex items-center gap-2 text-sm text-emerald-300"><Check size={15} /> No ar para o cliente até {dia(e.expira_em)}</p>
               {e.apagar_em && <p className="text-xs text-zinc-500 mt-1">Guarda dos arquivos até {dia(e.apagar_em)}.</p>}
+              <p className={`text-xs mt-1 ${e.baixou_em ? 'text-sky-300' : 'text-zinc-500'}`}>
+                {e.baixou_em ? resumoDownload(e) : 'O cliente ainda não baixou nada.'}
+              </p>
               <h3 className="mt-5 text-[11px] uppercase tracking-[0.3em] text-zinc-400">Enviar para o cliente</h3>
               <div className="mt-3 flex flex-wrap gap-3">
                 <a className={botao} href={linkWhats(whatsappCliente, mensagem)} target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>

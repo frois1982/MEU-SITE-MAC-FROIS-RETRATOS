@@ -6,7 +6,7 @@ import { avisarSelecao } from '../servidor/avisos.js';
 import { opcoesCartao, documentoValido } from '../lib/cartao.js';
 import { asaasConfigurado, taxasCartao, criarCobranca, cancelarCobranca, qrPix } from '../servidor/asaas.js';
 import { sincronizarCobranca, descartarCobranca } from '../servidor/pagamentos.js';
-import { entregaDoCliente, fotoApagada } from '../servidor/entregas.js';
+import { entregaDoCliente, fotoApagada, registrarDownload } from '../servidor/entregas.js';
 
 export const config = { runtime: 'nodejs' };
 
@@ -120,6 +120,12 @@ export default async function handler(req: any, res: any) {
   }
 
   if (req.method !== 'POST') return erro(res, 405, 'Use POST.');
+
+  // O cliente iniciou um download das fotos tratadas: o painel mostra quando e quantas. Falha aqui nunca atrapalha o cliente.
+  if (acao === 'baixou') {
+    try { return res.status(200).json(await registrarDownload(banco, g.id, corpo.arquivos)); }
+    catch { return res.status(200).json({ registrado: 0 }); }
+  }
 
   const pedidoAberto = async () =>
     (await banco.from('pedidos').select('*').eq('galeria_id', g.id).eq('status', 'aguardando_pagamento').maybeSingle()).data;

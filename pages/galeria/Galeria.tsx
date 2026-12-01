@@ -491,7 +491,8 @@ export const Galeria: React.FC = () => {
       <React.Suspense fallback={<div className="gal grid place-items-center"><p className="gal-caps text-zinc-600">Preparando a sua exposição…</p></div>}>
         {entrega.encerrada || !entrega.fotos.length
           ? <main className="gal ent"><Encerrada fundo={capa?.grande} /></main>
-          : <Exposicao d={montarEntrega(entrega, g.cliente, g.titulo)} />}
+          : <Exposicao d={montarEntrega(entrega, g.cliente, g.titulo)}
+              aoBaixar={(arquivos) => { fetch('/api/galeria?acao=baixou', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: g.slug, arquivos }) }).catch(() => {}); }} />}
       </React.Suspense>
     );
   }

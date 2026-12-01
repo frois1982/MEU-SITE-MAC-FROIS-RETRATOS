@@ -228,6 +228,23 @@ const miniatura = async (arquivo: File) => {
   return { blob, largura: img.width, altura: img.height };
 };
 
+/** Desenho da marca d'água (o mesmo que o servidor aplica nas fotos importadas do Drive). */
+let ladrilhoDaMarca: Promise<ImageBitmap> | null = null;
+const marcaDagua = () => (ladrilhoDaMarca ??= fetch('/marca-dagua.png').then((r) => { if (!r.ok) throw new Error('Não achei o desenho da marca d\'água.'); return r.blob(); }).then((b) => createImageBitmap(b)));
+
+/** Prévia da seleção: reduzida (1100 px) e com a marca d'água gravada. O original nunca vai para a galeria do cliente. */
+const previaMarcada = async (arquivo: File) => {
+  const [img, marca] = await Promise.all([createImageBitmap(arquivo), marcaDagua()]);
+  const escala = Math.min(1, 1100 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  ctx.fillStyle = ctx.createPattern(marca, 'repeat')!;
+  ctx.fillRect(0, 0, c.width, c.height);
+  return new Promise<Blob>((r, falha) => c.toBlob((b) => (b ? r(b) : falha(new Error(`Não consegui preparar ${arquivo.name}.`))), 'image/jpeg', 0.8));
+};
+
 const Envio: React.FC<{ id: string; onFim: () => void }> = ({ id, onFim }) => {
   const [estado, setEstado] = useState<{ feitas: number; total: number; erro?: string } | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
@@ -248,7 +265,7 @@ const Envio: React.FC<{ id: string; onFim: () => void }> = ({ id, onFim }) => {
             const { blob, largura, altura } = await miniatura(f);
             const put = (url: string, corpo: Blob) => fetch(url, { method: 'PUT', body: corpo, headers: { 'content-type': 'image/jpeg' } })
               .then((r) => { if (!r.ok) throw new Error(`Falha ao enviar ${f.name} (${r.status})`); });
-            await put(l.previa, f); await put(l.mini, blob);
+            await put(l.previa, await previaMarcada(f)); await put(l.mini, blob);
             fotos[j] = { arquivo: f.name, largura, altura };
             setEstado((s) => s && { ...s, feitas: s.feitas + 1 });
           }

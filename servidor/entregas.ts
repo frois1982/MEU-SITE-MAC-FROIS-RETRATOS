@@ -8,6 +8,26 @@ export type LinhaEntrega = {
   galeria_id: string; pasta_id: string; pasta_nome: string; arquivos: ArquivoEntrega[];
   status: 'preparando' | 'liberada' | 'encerrada';
   liberada_em: string | null; expira_em: string | null; apagar_em: string | null;
+  /** Downloads do cliente. Ausentes se o banco ainda não tem as colunas (supabase/006_downloads.sql). */
+  baixou_em?: string | null; baixou_ultimo?: string | null; baixadas?: string[] | null;
+};
+
+/**
+ * Anota que o cliente iniciou o download de fotos (ou do ZIP, com o código "zip"). Só vale com o download no ar e
+ * para códigos que pertencem à entrega. Nunca derruba a tela do cliente: sem as colunas, apenas não registra.
+ */
+export const registrarDownload = async (banco: any, galeriaId: string, pedidos: unknown, agora = Date.now()) => {
+  const { data: linha, error } = await banco.from('entregas').select('*').eq('galeria_id', galeriaId).maybeSingle();
+  if (error || !linha || linha.status !== 'liberada' || !linha.expira_em || !(agora < Date.parse(linha.expira_em))) return { registrado: 0 };
+  if (!('baixadas' in linha)) return { registrado: 0 };
+  const validos = new Set<string>(['zip', ...linha.arquivos.map((a: ArquivoEntrega) => a.id)]);
+  const ids = (Array.isArray(pedidos) ? pedidos : []).filter((x): x is string => typeof x === 'string' && validos.has(x)).slice(0, 2000);
+  if (!ids.length) return { registrado: 0 };
+  const jaBaixadas = new Set<string>(Array.isArray(linha.baixadas) ? linha.baixadas : []);
+  ids.forEach((id) => jaBaixadas.add(id));
+  const agoraIso = new Date(agora).toISOString();
+  const r = await banco.from('entregas').update({ baixadas: [...jaBaixadas], baixou_ultimo: agoraIso, baixou_em: linha.baixou_em || agoraIso }).eq('galeria_id', galeriaId);
+  return { registrado: r.error ? 0 : ids.length };
 };
 
 export const idDrive = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{15,100}$/.test(v);

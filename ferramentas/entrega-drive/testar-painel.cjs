@@ -5,7 +5,7 @@ const path = require('path'), assert = require('assert'), esbuild = require('esb
 const raiz = path.join(__dirname, '../..');
 
 const rodarModulo = (texto) => { const m = { exports: {} }; new Function('module', 'exports', 'require', texto)(m, m.exports, require); return m.exports; };
-const compilar = (arq) => rodarModulo(esbuild.buildSync({ entryPoints: [path.join(raiz, arq)], bundle: true, platform: 'node', format: 'cjs', write: false }).outputFiles[0].text);
+const compilar = (arq) => rodarModulo(esbuild.buildSync({ entryPoints: [path.join(raiz, arq)], bundle: true, platform: 'node', format: 'cjs', write: false, external: ['sharp'] }).outputFiles[0].text);
 const { acharPorCodigos } = compilar('lib/codigos.ts');
 const { registrarEscolha } = compilar('servidor/escolha.ts');
 const { tituloComNome, atualizarGaleriasDoCliente } = compilar('servidor/propagar.ts');
@@ -146,7 +146,7 @@ const BASE_FALSA = `
   export const hashSenha = () => 'h'; export const iguaisSeguro = () => true; export const conferirSenha = () => true;
   export const erro = (res, s, m) => res.status(s).json({ erro: m });`;
 const compilarApi = async () => rodarModulo((await esbuild.build({
-  entryPoints: [path.join(raiz, 'api/estudio.ts')], bundle: true, platform: 'node', format: 'cjs', write: false,
+  entryPoints: [path.join(raiz, 'api/estudio.ts')], bundle: true, platform: 'node', format: 'cjs', write: false, external: ['sharp'],
   plugins: [{ name: 'base-falsa', setup(b) {
     b.onResolve({ filter: /(^\.\/base\.js$)|(servidor\/base\.js$)/ }, () => ({ path: 'base', namespace: 'falsa' }));
     b.onLoad({ filter: /.*/, namespace: 'falsa' }, () => ({ contents: BASE_FALSA, loader: 'js' }));

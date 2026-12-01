@@ -72,7 +72,7 @@ export type Cartao = { id: string; rotulo: string; valor: number | null; cor: st
 
 /** Cartões de resumo que também filtram a lista (clicar de novo volta a mostrar tudo). */
 export const Cartoes: React.FC<{ itens: Cartao[]; ativo: string; onEscolher: (id: string) => void }> = ({ itens, ativo, onEscolher }) => (
-  <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
+  <div className={`mt-6 grid grid-cols-2 gap-3 ${itens.length > 4 ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
     {itens.map((c, i) => (
       <button key={c.id} onClick={() => onEscolher(ativo === c.id ? '' : c.id)} aria-pressed={ativo === c.id}
         className={`cartao-vivo vivo-surge text-left p-4 md:p-5 ${ativo === c.id ? 'ligado' : ''} ${c.destaque && c.valor ? 'chama' : ''}`} style={{ animationDelay: `${0.32 + i * 0.08}s` }}>
