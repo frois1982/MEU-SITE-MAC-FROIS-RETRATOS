@@ -43,6 +43,7 @@ export const EntregaPainel: React.FC<{
   useEffect(() => { carregar(); }, [carregar]);
 
   const e = dados?.entrega ?? null;
+  const mesmoNome = (n: string) => n.trim().toLowerCase() === cliente.trim().toLowerCase();
   const atualizar = (entrega: Entrega) => setDados((d) => d && { ...d, entrega });
 
   const fazer = async (nome: string, fn: () => Promise<void>) => {
@@ -54,7 +55,13 @@ export const EntregaPainel: React.FC<{
   const verPastas = () => fazer('pastas', async () => {
     const r = await api('entrega_pastas', undefined, `&id=${id}`);
     setPastas(r.pastas);
-    setPasta(e?.pasta_id ?? '');
+    setPasta(e?.pasta_id ?? r.pastas.find((p: { nome: string }) => mesmoNome(p.nome))?.id ?? '');
+  });
+  const criarPasta = () => fazer('criar', async () => {
+    const r = await api('entrega_criar_pasta', { id });
+    setPastas(r.pastas);
+    setPasta(r.escolhida);
+    setMsg('Pasta criada no seu Drive. Coloque as fotos tratadas (e o ZIP) dentro da subpasta “Entrega” e toque em “Usar esta pasta”.');
   });
   const ligarPasta = (pastaId: string) => fazer('pasta', async () => {
     atualizar((await api('entrega_pasta', { id, pasta_id: pastaId })).entrega);
@@ -126,7 +133,12 @@ Mac Frois` : '';
       </select>
       <button className={botao} disabled={!pasta || !!indo} onClick={() => ligarPasta(pasta)}>{indo === 'pasta' ? 'Lendo a pasta…' : 'Usar esta pasta'}</button>
       <button className={botaoLinha} onClick={() => setPastas(null)}>Cancelar</button>
-      {!pastas.length && <p className="w-full text-xs text-amber-300">Nenhuma pasta encontrada. Crie uma pasta do cliente dentro de “Mac Frois - Entregas”, no seu Drive.</p>}
+      {!pastas.some((p) => mesmoNome(p.nome)) && (
+        <div className="w-full flex flex-wrap items-center gap-3">
+          <p className="text-xs text-amber-300">{pastas.length ? 'Não há pasta com o nome deste cliente.' : 'Nenhuma pasta encontrada.'}</p>
+          <button className={botaoLinha} disabled={!!indo} onClick={criarPasta}><FolderOpen size={13} /> {indo === 'criar' ? 'Criando…' : 'Criar a pasta deste cliente'}</button>
+        </div>
+      )}
     </div>
   );
 
@@ -141,7 +153,7 @@ Mac Frois` : '';
       {dados?.configurado && !dados.faltaBanco && !e && (
         <>
           <p className="mt-3 text-xs text-zinc-400 leading-relaxed max-w-xl">
-            Coloque as fotos tratadas (e o ZIP com todas) numa pasta do cliente dentro de “Mac Frois - Entregas”, no seu Drive. Subpastas viram “salas” na exposição.
+            Coloque as fotos tratadas (e o ZIP com todas) na pasta do cliente, em “Mac Frois - Entregas”, dentro da subpasta “Entrega”. Só o que estiver nela vai para o cliente; subpastas viram “salas” na exposição.
           </p>
           {!pastas && <button className={`${botao} mt-4`} disabled={!!indo} onClick={verPastas}><FolderOpen size={14} /> {indo === 'pastas' ? 'Procurando…' : 'Escolher a pasta do Drive'}</button>}
           {escolher}

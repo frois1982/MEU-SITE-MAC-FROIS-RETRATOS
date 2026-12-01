@@ -28,7 +28,7 @@ const enderecoValido = (u: string) => /^https:\/\/script\.google\.com\/macros\/s
 export const driveConfigurado = () => enderecoValido(process.env.ENTREGAS_URL || '') && (process.env.ENTREGAS_CHAVE || '').length >= 32;
 
 /** Faz um pedido ao programa do Drive. A senha vai no corpo (nunca no endereço) e só para o script.google.com. */
-export const pedirDrive = async <T = any>(acao: 'pastas' | 'conferir' | 'liberar' | 'encerrar', dados: Record<string, unknown> = {}, buscar: typeof fetch = fetch): Promise<T> => {
+export const pedirDrive = async <T = any>(acao: 'pastas' | 'criar_pasta' | 'conferir' | 'liberar' | 'encerrar', dados: Record<string, unknown> = {}, buscar: typeof fetch = fetch): Promise<T> => {
   if (!driveConfigurado()) throw new Error('A ligação com o Google Drive ainda não está configurada.');
   let j: any;
   try {
@@ -47,6 +47,13 @@ export const pedirDrive = async <T = any>(acao: 'pastas' | 'conferir' | 'liberar
   }
   if (!j?.ok) throw new Error(String(j?.erro || 'O Google Drive recusou o pedido.'));
   return j.dados as T;
+};
+
+/** Cria (ou reencontra) a pasta do cliente no Drive. Nunca atrapalha o cadastro: se falhar, só registra. */
+export const criarPastaDoCliente = async (nome: string, drive: typeof pedirDrive = pedirDrive, configurado = driveConfigurado) => {
+  if (!configurado()) return;
+  try { await drive('criar_pasta', { nome }); }
+  catch (e: any) { console.error('[drive] pasta do cliente', e.message); }
 };
 
 /** Nomes de foto repetidos na mesma entrega impedem casar cada cópia com o original. */

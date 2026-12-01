@@ -11,7 +11,7 @@ import { acharCliente, clienteDaGaleria, dadosCliente } from '../servidor/client
 import { atualizarGaleriasDoCliente } from '../servidor/propagar.js';
 import { randomBytes } from 'node:crypto';
 import { acaoEntrega, aoApagarGaleria, listarEntregas, Recusa } from '../servidor/entregas-painel.js';
-import { fotoApagada, MINI_APAGADA } from '../servidor/entregas.js';
+import { fotoApagada, MINI_APAGADA, criarPastaDoCliente } from '../servidor/entregas.js';
 
 export const config = { runtime: 'nodejs' };
 
@@ -117,6 +117,7 @@ export default async function handler(req: any, res: any) {
       const clienteId = await clienteDaGaleria(String(corpo.cliente_id || ''), { nome, email: corpo.cliente_email, whatsapp: corpo.cliente_whatsapp });
       await banco.from('galerias').update({ cliente_id: clienteId }).eq('id', data.id);
     } catch (e: any) { console.error('[clientes]', e.message); }
+    await criarPastaDoCliente(nome);
     return res.status(200).json(data);
   }
 
@@ -159,6 +160,7 @@ export default async function handler(req: any, res: any) {
       try { galerias = await atualizarGaleriasDoCliente(banco, clienteId, campos); }
       catch (e: any) { return erro(res, 500, `O cadastro foi salvo, mas as galerias não foram atualizadas. Salve de novo. (${e.message})`); }
     }
+    else await criarPastaDoCliente(campos.nome);
     return res.status(200).json({ ok: true, galerias });
   }
 
