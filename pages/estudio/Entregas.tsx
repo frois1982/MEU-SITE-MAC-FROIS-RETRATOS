@@ -1,0 +1,106 @@
+// Aba Entregas: o que falta entregar, o que está no ar para o cliente e o que já foi encerrado.
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Search } from 'lucide-react';
+import { api, botaoLinha, campo, linkEstavel } from './comum';
+import { Cabecalho, Cartoes, Mini, simples } from './Painel';
+
+type Situacao = 'falta' | 'aberta' | 'encerrada' | 'fim';
+type Linha = {
+  id: string; cliente_nome: string; titulo: string; status: string; capa: string | null; capa_foto_id: string | null;
+  situacao: Situacao; pasta: string | null; fotos: number | null;
+  liberada_em: string | null; expira_em: string | null; apagar_em: string | null;
+};
+
+const GRUPOS: { id: Situacao; titulo: string; rotulo: string; cor: string }[] = [
+  { id: 'falta', titulo: 'Falta entregar', rotulo: 'Falta entregar', cor: 'text-amber-300' },
+  { id: 'aberta', titulo: 'Download no ar', rotulo: 'No ar', cor: 'text-emerald-300' },
+  { id: 'encerrada', titulo: 'Entregues · download encerrado', rotulo: 'Encerradas', cor: 'text-white' },
+  { id: 'fim', titulo: 'Prazo de guarda terminado', rotulo: 'Fim da guarda', cor: 'text-zinc-400' },
+];
+
+const dia = (d: string) => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+/** Dias corridos até a data, no calendário do computador: 0 é hoje. */
+const faltam = (d: string) => Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+const contagem = (d: string) => { const n = faltam(d); return n <= 0 ? 'termina hoje' : n === 1 ? 'termina amanhã' : `faltam ${n} dias`; };
+
+const detalhe = (l: Linha): string => {
+  if (l.situacao === 'falta') return l.pasta ? 'Pasta do Drive ligada · falta liberar o download' : 'Cliente já escolheu · falta ligar a pasta das fotos tratadas';
+  if (l.situacao === 'aberta') return `Download até ${dia(l.expira_em!)} · ${contagem(l.expira_em!)}`;
+  if (l.situacao === 'fim') return `Guarda terminou em ${dia(l.apagar_em!)}`;
+  if (!l.liberada_em) return l.pasta ? 'Download encerrado' : 'Marcada como entregue (sem download pelo site)';
+  return `Entregue em ${dia(l.liberada_em)}${l.apagar_em ? ` · arquivos guardados até ${dia(l.apagar_em)}` : ''}`;
+};
+
+export const Entregas: React.FC = () => {
+  const [lista, setLista] = useState<Linha[] | null>(null);
+  const [msg, setMsg] = useState('');
+  const [filtro, setFiltro] = useState('');
+  const [busca, setBusca] = useState('');
+
+  const carregar = useCallback(() => api('entregas')
+    .then((j) => { setLista(j.entregas.map((l: Linha) => ({ ...l, capa: linkEstavel(`${l.id}:${l.capa_foto_id}`, l.capa) }))); setMsg(''); })
+    .catch((e) => setMsg(e.message)), []);
+  useEffect(() => {
+    carregar();
+    const talvez = () => { if (document.visibilityState === 'visible') carregar(); };
+    const relogio = window.setInterval(talvez, 30_000);
+    document.addEventListener('visibilitychange', talvez);
+    return () => { window.clearInterval(relogio); document.removeEventListener('visibilitychange', talvez); };
+  }, [carregar]);
+
+  const termo = simples(busca.trim());
+  const achadas = (lista ?? []).filter((l) => !termo || simples(`${l.cliente_nome} ${l.titulo}`).includes(termo));
+  const grupos = GRUPOS.filter((g) => !filtro || g.id === filtro)
+    .map((g) => ({
+      ...g,
+      // No ar: quem termina primeiro vem em cima. Nos outros grupos, a ordem é a das galerias mais recentes.
+      linhas: achadas.filter((l) => l.situacao === g.id).sort((a, b) => (g.id === 'aberta' ? String(a.expira_em).localeCompare(String(b.expira_em)) : 0)),
+    }))
+    .filter((g) => g.linhas.length);
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 md:px-8 py-10">
+      <Cabecalho titulo="Entregas" texto="O que falta entregar, o que está no ar para o cliente e o que já foi encerrado."
+        acao={<Link to="/estudio" className={botaoLinha}>Ver galerias</Link>} />
+      <Cartoes ativo={filtro} onEscolher={setFiltro} itens={GRUPOS.map((g) => ({
+        id: g.id, rotulo: g.rotulo, cor: g.cor, destaque: g.id === 'falta',
+        valor: lista ? lista.filter((l) => l.situacao === g.id).length : null,
+      }))} />
+
+      <label className="relative block mt-8">
+        <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" />
+        <input className={`${campo} !bg-black/70 pl-11`} placeholder="Buscar entrega por nome ou título" aria-label="Buscar entrega" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      </label>
+
+      {msg && <p className="mt-4 text-sm text-red-400" role="alert">{msg}</p>}
+      {lista === null && !msg && <p className="mt-4 p-6 border border-zinc-800/80 bg-black/75 text-zinc-500 text-sm">Carregando…</p>}
+      {lista && !grupos.length && (
+        <p className="mt-4 p-6 border border-zinc-800/80 bg-black/75 text-zinc-500 text-sm">
+          {termo ? 'Nenhuma entrega com esse nome.' : filtro ? 'Nenhuma entrega nessa situação.' : 'Nada por aqui ainda. Quando um cliente terminar a escolha, ou você ligar uma pasta do Drive, a galeria aparece nesta aba.'}
+        </p>
+      )}
+
+      {grupos.map((g) => (
+        <section key={g.id} className="mt-8" aria-label={g.titulo}>
+          <h2 className={`text-[11px] uppercase tracking-[0.3em] mb-3 ${g.cor}`}>{g.titulo} ({g.linhas.length})</h2>
+          <div className="border border-zinc-800/80 divide-y divide-zinc-900 bg-black/75 backdrop-blur-md">
+            {g.linhas.map((l) => (
+              <Link key={l.id} to={`/estudio/${l.id}`} className="linha-viva flex flex-wrap items-center gap-x-6 gap-y-2 p-3 md:p-4">
+                <div className="min-w-[220px] flex-1 flex items-center gap-4">
+                  <Mini src={l.capa} nome={l.cliente_nome} />
+                  <div className="min-w-0">
+                    <p className="text-white truncate">{l.cliente_nome}</p>
+                    <p className="text-xs text-zinc-500 truncate">{l.titulo}{l.status === 'arquivada' ? ' · arquivada' : ''}</p>
+                    {l.pasta && <p className="text-[10px] text-zinc-600 mt-1 truncate">pasta: {l.pasta}{l.fotos !== null && ` · ${l.fotos} foto${l.fotos === 1 ? '' : 's'}`}</p>}
+                  </div>
+                </div>
+                <span className={`text-xs ${l.situacao === 'aberta' && faltam(l.expira_em!) <= 2 ? 'text-amber-300' : 'text-zinc-400'}`}>{detalhe(l)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+};

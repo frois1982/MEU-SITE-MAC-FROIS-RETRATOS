@@ -5,6 +5,7 @@ import { ArrowLeft, Check, Copy, ExternalLink, Loader2, LogOut, Plus, Search, Tr
 import { api, botao, botaoLinha, campo, linkEstavel, linkWhats } from './comum';
 import { Cabecalho, Cartoes, FundoVivo, Mini, simples } from './Painel';
 import { Clientes } from './Clientes';
+import { Entregas } from './Entregas';
 import { EditarPrazo, AtalhosPrazo, PrazoEntrega } from './Prazo';
 import { EntregaPainel } from './EntregaPainel';
 import { Enviada } from './Enviada';
@@ -103,7 +104,7 @@ const Lista: React.FC = () => {
   // A busca procura em todas, inclusive nas arquivadas; cartões e abas valem quando não há busca.
   const visiveis = gals?.filter((g) => (termo ? simples(`${g.cliente_nome} ${g.titulo}`).includes(termo)
     : filtro ? situacao(g) === filtro
-    : (g.status === 'arquivada') === (aba === 'arquivadas')))
+    : aba === 'arquivadas' ? g.status === 'arquivada' : g.status !== 'arquivada' && g.status !== 'entregue'))
     .sort((a, b) => (ordem === 'nome' ? a.cliente_nome.localeCompare(b.cliente_nome, 'pt-BR')
       : (ordem === 'recentes' ? -1 : 1) * String(a.criada_em).localeCompare(String(b.criada_em))));
   const criar = async (e: React.FormEvent) => {
@@ -182,6 +183,10 @@ const Lista: React.FC = () => {
           </button>
         ))}
       </div>
+
+      {aba === 'ativas' && !filtro && !termo && gals?.some((g) => g.status === 'entregue') && (
+        <p className="mt-3 text-xs text-zinc-500">As galerias já entregues ficam na aba <Link to="/estudio/entregas" className="text-[#f0cf86] underline underline-offset-4">Entregas</Link>.</p>
+      )}
 
       <div className="mt-4 border border-zinc-800/80 divide-y divide-zinc-900 bg-black/75 backdrop-blur-md">
         {gals === null && <p className="p-6 text-zinc-500 text-sm">{msg || 'Carregando…'}</p>}
@@ -465,6 +470,8 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
 };
 
 /* ——— Página ——— */
+/** Endereços de /estudio/… que são abas, não galerias. */
+const ABAS = ['clientes', 'entregas'];
 export const Estudio: React.FC = () => {
   const { id } = useParams();
   const [logado, setLogado] = useState<boolean | null>(null);
@@ -477,22 +484,24 @@ export const Estudio: React.FC = () => {
   }, []);
   return (
     <div className="min-h-screen bg-black text-zinc-200" style={{ fontFamily: 'Montserrat, sans-serif' }}>
-      {logado && (!id || id === 'clientes') && <FundoVivo />}
+      {logado && (!id || ABAS.includes(id)) && <FundoVivo />}
       {logado && (
         <header className="relative z-[2] border-b border-zinc-900 bg-black/75 backdrop-blur">
           <div className="max-w-6xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
-            <Link to="/estudio" className="font-serif text-lg text-white">MAC <span className="text-[#d4a54a]">FROIS</span> <span className="hidden sm:inline text-[10px] tracking-[0.3em] text-zinc-500 ml-2">ESTÚDIO</span></Link>
-            <nav className="flex gap-4 md:gap-8 text-[11px] uppercase tracking-[0.25em] ml-auto mr-4 md:mr-8">
-              <Link to="/estudio" className={id === 'clientes' ? 'text-zinc-300 hover:text-white' : 'text-[#f0cf86]'}>Galerias</Link>
-              <Link to="/estudio/clientes" className={id === 'clientes' ? 'text-[#f0cf86]' : 'text-zinc-300 hover:text-white'}>Clientes</Link>
+            <Link to="/estudio" className="font-serif text-base sm:text-lg text-white whitespace-nowrap">MAC <span className="text-[#d4a54a]">FROIS</span> <span className="hidden sm:inline text-[10px] tracking-[0.3em] text-zinc-500 ml-2">ESTÚDIO</span></Link>
+            <nav className="flex gap-3 sm:gap-4 md:gap-8 text-[10px] sm:text-[11px] uppercase tracking-[0.1em] sm:tracking-[0.25em] ml-auto mr-3 sm:mr-4 md:mr-8">
+              {([['Galerias', ''], ['Clientes', 'clientes'], ['Entregas', 'entregas']] as const).map(([nome, aba]) => (
+                <Link key={nome} to={aba ? `/estudio/${aba}` : '/estudio'} aria-current={(ABAS.includes(id ?? '') ? id : '') === aba ? 'page' : undefined}
+                  className={(ABAS.includes(id ?? '') ? id : '') === aba ? 'text-[#f0cf86]' : 'text-zinc-300 hover:text-white'}>{nome}</Link>
+              ))}
             </nav>
-            <button className="inline-flex items-center gap-2 text-xs text-zinc-500 hover:text-white" onClick={async () => { await api('sair', {}); setLogado(false); }}><LogOut size={14} /> Sair</button>
+            <button className="inline-flex items-center gap-2 text-xs text-zinc-500 hover:text-white" aria-label="Sair" onClick={async () => { await api('sair', {}); setLogado(false); }}><LogOut size={14} /> <span className="hidden sm:inline">Sair</span></button>
           </div>
         </header>
       )}
       {logado === null ? null : !logado ? <Entrar onOk={() => setLogado(true)} />
-        : id && id !== 'clientes' ? <Detalhe key={id} id={id} />
-        : <main className="relative z-[1]">{id === 'clientes' ? <Clientes /> : <Lista />}</main>}
+        : id && !ABAS.includes(id) ? <Detalhe key={id} id={id} />
+        : <main className="relative z-[1]">{id === 'clientes' ? <Clientes /> : id === 'entregas' ? <Entregas /> : <Lista />}</main>}
     </div>
   );
 };

@@ -230,6 +230,30 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     assert.deepEqual(c.apagadas, []); assert.equal(guardadas(c, 'g1') + guardadas(c, 'g2'), 10);
   });
 
+  await caso('aba Entregas: cada situação cai no grupo certo, nos limites dos prazos', async () => {
+    const T = Date.parse('2027-01-10T12:00:00Z'), em = (ms) => new Date(T + ms).toISOString();
+    const l = (status, expira, apagar) => ({ status, expira_em: expira === null ? null : em(expira), apagar_em: apagar === null ? null : em(apagar) });
+    const s = painel.situacaoEntrega;
+    assert.equal(s('rascunho', undefined, T), null); assert.equal(s('enviada', undefined, T), null); assert.equal(s('arquivada', undefined, T), null);
+    assert.equal(s('selecao_finalizada', undefined, T), 'falta'); assert.equal(s('selecao_finalizada', l('preparando', null, null), T), 'falta');
+    assert.equal(s('entregue', undefined, T), 'encerrada');
+    assert.equal(s('entregue', l('liberada', 1, 90000), T), 'aberta'); assert.equal(s('entregue', l('liberada', 0, 90000), T), 'encerrada');
+    assert.equal(s('entregue', l('encerrada', null, 90000), T), 'encerrada');
+    assert.equal(s('entregue', l('encerrada', -9000, 0), T), 'fim'); assert.equal(s('entregue', l('encerrada', -9000, 1), T), 'encerrada');
+  });
+
+  await caso('aba Entregas: a lista traz só o que está na fase de entrega, sem códigos de arquivo, e não altera nada', async () => {
+    const tabelas = {
+      galerias: [{ id: 'a', cliente_nome: 'A', status: 'enviada' }, { id: 'b', cliente_nome: 'B', status: 'entregue' }],
+      entregas: [{ galeria_id: 'b', pasta_nome: 'Pasta B', status: 'preparando', arquivos: [{ id: 'segredo', tipo: 'foto' }, { id: 'z', tipo: 'zip' }], liberada_em: null, expira_em: null, apagar_em: null }],
+    };
+    // Só select e order: qualquer tentativa de gravar quebraria o teste.
+    const banco = { from: (n) => { const q = { select: () => q, order: () => q, then: (ok) => ok({ data: tabelas[n], error: null }) }; return q; } };
+    const r = await painel.listarEntregas(banco, Date.now());
+    assert.deepEqual(r.map((x) => [x.id, x.situacao, x.pasta, x.fotos]), [['b', 'falta', 'Pasta B', 1]]);
+    assert.ok(!JSON.stringify(r).includes('segredo'));
+  });
+
   await caso('reler a mesma pasta não zera os 90 dias; vencida a guarda, não dá para reabrir', async () => {
     const c = cenario(); await c.fazer('entrega_pasta', { pasta_id: PASTA }); await c.previas(['f1', 'f2']); await c.fazer('entrega_liberar', { dias: 5 });
     const antes = c.banco.tabelas.entregas[0].apagar_em;

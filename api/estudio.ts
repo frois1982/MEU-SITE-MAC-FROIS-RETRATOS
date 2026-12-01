@@ -8,7 +8,7 @@ import { sincronizarCobranca, descartarCobranca } from '../servidor/pagamentos.j
 import { asaasConfigurado } from '../servidor/asaas.js';
 import { acharCliente, clienteDaGaleria, dadosCliente } from '../servidor/clientes.js';
 import { randomBytes } from 'node:crypto';
-import { acaoEntrega, aoApagarGaleria, Recusa } from '../servidor/entregas-painel.js';
+import { acaoEntrega, aoApagarGaleria, listarEntregas, Recusa } from '../servidor/entregas-painel.js';
 import { fotoApagada, MINI_APAGADA } from '../servidor/entregas.js';
 
 export const config = { runtime: 'nodejs' };
@@ -116,6 +116,12 @@ export default async function handler(req: any, res: any) {
       await banco.from('galerias').update({ cliente_id: clienteId }).eq('id', data.id);
     } catch (e: any) { console.error('[clientes]', e.message); }
     return res.status(200).json(data);
+  }
+
+  // ——— Aba Entregas ———
+  if (acao === 'entregas') {
+    try { return res.status(200).json({ entregas: await comCapas(await listarEntregas(banco)) }); }
+    catch (e: any) { return erro(res, 500, e.message); }
   }
 
   // ——— Cadastro de clientes ———

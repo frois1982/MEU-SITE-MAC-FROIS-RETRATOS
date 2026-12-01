@@ -146,6 +146,45 @@ export const acaoEntrega = async (acao: string, galeriaId: string, corpo: any, s
   throw new Recusa(400, 'Ação desconhecida.');
 };
 
+export type Situacao = 'falta' | 'aberta' | 'encerrada' | 'fim';
+
+/**
+ * Onde a galeria aparece na aba Entregas. null = ainda não chegou na fase de entrega.
+ * falta: o cliente já escolheu (ou a pasta já está ligada) e o download não foi liberado.
+ * aberta: download no ar. encerrada: download fechado, arquivos guardados. fim: passou o prazo de guarda.
+ */
+export const situacaoEntrega = (
+  statusGaleria: string, linha: Pick<LinhaEntrega, 'status' | 'expira_em' | 'apagar_em'> | undefined, agora = Date.now(),
+): Situacao | null => {
+  if (linha && guardaVencida(linha, agora)) return 'fim';
+  if (linha?.status === 'liberada') return linha.expira_em && agora < Date.parse(linha.expira_em) ? 'aberta' : 'encerrada';
+  if (linha?.status === 'encerrada') return 'encerrada';
+  if (linha) return 'falta';
+  if (statusGaleria === 'entregue') return 'encerrada'; // entregue por fora do site
+  return statusGaleria === 'selecao_finalizada' ? 'falta' : null;
+};
+
+/** A aba Entregas do painel. Apenas lê: nada é alterado. */
+export const listarEntregas = async (banco: any, agora = Date.now()) => {
+  const [g, e] = await Promise.all([
+    banco.from('galerias').select('id, cliente_nome, titulo, status, criada_em, capa_foto_id, cliente_whatsapp').order('criada_em', { ascending: false }),
+    banco.from('entregas').select('galeria_id, pasta_nome, arquivos, status, liberada_em, expira_em, apagar_em'),
+  ]);
+  if (g.error) throw new Error(g.error.message);
+  if (e.error && !semTabela(e.error)) throw new Error(e.error.message);
+  const porGaleria = new Map<string, LinhaEntrega>((e.data || []).map((l: LinhaEntrega) => [l.galeria_id, l]));
+  return (g.data || []).flatMap((x: any) => {
+    const l = porGaleria.get(x.id);
+    const situacao = situacaoEntrega(x.status, l, agora);
+    if (!situacao) return [];
+    return [{
+      ...x, situacao,
+      pasta: l?.pasta_nome ?? null, fotos: l ? l.arquivos.filter((a) => a.tipo === 'foto').length : null,
+      liberada_em: l?.liberada_em ?? null, expira_em: l?.expira_em ?? null, apagar_em: l?.apagar_em ?? null,
+    }];
+  });
+};
+
 /** Das galerias informadas, quais ainda têm prévias da seleção guardadas. */
 const comPrevias = async (banco: any, ids: string[]) => {
   const achadas = new Set<string>();
