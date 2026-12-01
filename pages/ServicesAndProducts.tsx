@@ -193,7 +193,7 @@ export const Products: React.FC = () => {
   useEffect(() => {
     document.title = 'Produtos Digitais | Mac Frois — Cursos de Fotografia';
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute('content', 'Cursos digitais de fotografia por Mac Frois. Iluminacao Profissional e Retratos que Vendem disponíveis agora no Hotmart.');
+    if (meta) meta.setAttribute('content', 'Cursos digitais de fotografia por Mac Frois. Iluminação Profissional e Retratos que Vendem disponíveis agora no Hotmart.');
   const canonical = document.querySelector('link[rel="canonical"]');
   if (canonical) canonical.setAttribute('href', 'https://www.macfrois.com.br/produtos');
   }, []);
@@ -206,10 +206,10 @@ export const Products: React.FC = () => {
         <h1 className="text-4xl md:text-5xl font-serif text-white mb-4">Cursos e Produtos</h1>
         <div className="w-12 h-px bg-gold-600 mx-auto mb-6" />
         <p className="text-zinc-500 text-sm max-w-lg mx-auto tracking-wider leading-relaxed">
-          Conhecimento pratico para fotografos e criadores de conteudo que querem resultados reais.
+          Conhecimento prático para fotógrafos e criadores de conteúdo que querem resultados reais.
         </p>
         <p className="text-zinc-600 text-sm max-w-xl mx-auto tracking-wider leading-relaxed mt-4">
-          Cursos digitais de Mac Frois, com acesso imediato pela Hotmart: do curso completo de retratos corporativos ao minicurso de iluminacao para video e foto.
+          Cursos digitais de Mac Frois, com acesso imediato pela Hotmart: do curso completo de retratos corporativos ao minicurso de iluminação para vídeo e foto.
         </p>
       </div>
 
@@ -225,19 +225,19 @@ export const Products: React.FC = () => {
                 className="w-full h-full object-cover object-top grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-700 opacity-80 group-hover:opacity-100"
               />
               <div className="absolute top-3 left-3 bg-gold-600 text-black text-[10px] font-bold px-3 py-1 tracking-widest">
-                DISPONIVEL
+                DISPONÍVEL
               </div>
             </div>
             <div className="p-8 flex flex-col flex-1">
               <p className="text-gold-500 text-xs tracking-[0.3em] uppercase mb-2">Curso Completo</p>
               <h3 className="text-2xl font-serif text-white mb-3">Retratos que Vendem</h3>
               <p className="text-zinc-500 text-sm tracking-wider leading-relaxed mb-6 flex-1">
-                Curso completo de fotografia de retratos corporativos. Aprenda do zero ou evolua como profissional — tecnicas de iluminacao, camera, lente, posicionamento e como fechar clientes de alto valor com sua fotografia.
+                Curso completo de fotografia de retratos corporativos. Aprenda do zero ou evolua como profissional: técnicas de iluminação, câmera, lente, posicionamento e como fechar clientes de alto valor com sua fotografia.
               </p>
               <div className="mb-6">
                 <p className="text-zinc-600 text-xs tracking-widest uppercase mb-1">Investimento</p>
                 <p className="text-white text-2xl font-serif">R$ 247</p>
-                <p className="text-zinc-600 text-xs">ou R$ 297 no evergreen</p>
+                <p className="text-zinc-600 text-xs">R$ 247 até 02/02/2027. A partir de 03/02/2027, R$ 297.</p>
               </div>
               <a
                 href="/retratos-que-vendem?src=site-produtos"
@@ -253,18 +253,18 @@ export const Products: React.FC = () => {
             <div className="relative overflow-hidden aspect-[4/3]">
               <img
                 src="https://res.cloudinary.com/dlahvdclb/image/upload/q_auto,f_auto,w_800/ART_Conceito.jpg_7_m4gl6u"
-                alt="Iluminacao Profissional"
+                alt="Iluminação Profissional"
                 className="w-full h-full object-cover grayscale group-hover:grayscale-0 group-hover:scale-105 transition-all duration-700 opacity-80 group-hover:opacity-100"
               />
               <div className="absolute top-3 left-3 bg-zinc-700 text-zinc-200 text-[10px] font-bold px-3 py-1 tracking-widest">
-                DISPONIVEL
+                DISPONÍVEL
               </div>
             </div>
             <div className="p-8 flex flex-col flex-1">
               <p className="text-gold-500 text-xs tracking-[0.3em] uppercase mb-2">Mini-curso</p>
-              <h3 className="text-2xl font-serif text-white mb-3">Iluminacao Profissional</h3>
+              <h3 className="text-2xl font-serif text-white mb-3">Iluminação Profissional</h3>
               <p className="text-zinc-500 text-sm tracking-wider leading-relaxed mb-6 flex-1">
-                Aprenda a iluminar seus videos, aulas e fotos com a janela, o celular e o que voce ja tem. Para quem grava conteudo e quer parecer profissional.
+                Aprenda a iluminar seus vídeos, aulas e fotos com a janela, o celular e o que você já tem. Para quem grava conteúdo e quer parecer profissional.
               </p>
               <div className="mb-6">
                 <p className="text-zinc-600 text-xs tracking-widest uppercase mb-1">Investimento</p>
@@ -289,14 +289,14 @@ export const Products: React.FC = () => {
                 className="w-full h-full object-cover grayscale opacity-30"
               />
               <div className="absolute inset-0 flex items-center justify-center">
-                <p className="text-zinc-500 text-xs tracking-[0.4em] uppercase">Em Construcao</p>
+                <p className="text-zinc-500 text-xs tracking-[0.4em] uppercase">Em Construção</p>
               </div>
             </div>
             <div className="p-8 flex flex-col flex-1">
               <p className="text-zinc-600 text-xs tracking-[0.3em] uppercase mb-2">Em breve</p>
               <h3 className="text-2xl font-serif text-zinc-600 mb-3">Retratos pelo Celular</h3>
               <p className="text-zinc-700 text-sm tracking-wider leading-relaxed mb-6 flex-1">
-                Aprenda a criar retratos profissionais usando apenas o seu smartphone. Em producao.
+                Aprenda a criar retratos profissionais usando apenas o seu smartphone. Em produção.
               </p>
               <div className="mb-6">
                 <p className="text-zinc-700 text-xs tracking-widest uppercase mb-1">Investimento</p>
@@ -308,7 +308,7 @@ export const Products: React.FC = () => {
                 rel="noopener noreferrer"
                 className="block w-full text-center py-3 border border-zinc-800 text-zinc-600 text-xs tracking-[0.3em] uppercase hover:border-zinc-600 hover:text-zinc-400 transition-all duration-300"
               >
-                Avisar no Lancamento
+                Avisar no Lançamento
               </a>
             </div>
           </div>
