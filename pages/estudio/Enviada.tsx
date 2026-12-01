@@ -28,7 +28,7 @@ export const Enviada: React.FC<{
         <p className="enviada-linha mt-8 text-[11px] uppercase tracking-[0.45em] text-[#d4a54a]" style={{ animationDelay: '.7s' }}>Galeria liberada</p>
         <h2 className="enviada-linha font-serif italic text-4xl md:text-5xl text-white mt-3" style={{ animationDelay: '.85s' }}>{cliente}</h2>
         <p className="enviada-linha text-sm text-zinc-300 mt-4 leading-relaxed" style={{ animationDelay: '1s' }}>
-          {email ? <>O e-mail com o link e a senha foi para <b className="text-white">{email}</b>.</> : 'Nenhum e-mail foi enviado: mande o link pelo WhatsApp.'}
+          {email ? <>O e-mail com o link e a senha foi para <b className="text-white">{email}</b>.</> : 'Nenhum e-mail foi para o cliente: mande o link pelo WhatsApp.'}
         </p>
         <div className="enviada-linha" style={{ animationDelay: '1.15s' }}>
           <button onClick={async () => { await navigator.clipboard.writeText(codigo); setCopiado(true); setTimeout(() => setCopiado(false), 2000); }}

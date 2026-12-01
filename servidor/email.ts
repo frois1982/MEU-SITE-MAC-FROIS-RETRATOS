@@ -4,8 +4,13 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 export const emailConfigurado = () => !!process.env.BREVO_API_KEY;
 
+/** Para onde vão os avisos e as cópias do Mac (dá para trocar com AVISO_EMAIL). */
+export const emailEstudio = () => process.env.AVISO_EMAIL || process.env.BREVO_REPLY_TO || 'contato@macfrois.com.br';
+
 export const enviarEmailGaleria = async (dados: {
   para: string; nome: string; titulo: string; link: string; codigo: string; prazo?: string | null; capa?: string | null;
+  /** Cópia para o estúdio: o mesmo e-mail do cliente, com o assunto avisando que é a cópia. */
+  copia?: boolean;
 }) => {
   const chave = process.env.BREVO_API_KEY;
   if (!chave) throw new Error('E-mail não configurado (BREVO_API_KEY).');
@@ -41,8 +46,8 @@ export const enviarEmailGaleria = async (dados: {
     body: JSON.stringify({
       sender: { name: process.env.BREVO_SENDER_NAME ?? 'Mac Frois', email: process.env.BREVO_SENDER_EMAIL ?? 'contato@macfrois.com.br' },
       replyTo: { email: process.env.BREVO_REPLY_TO ?? 'contato@macfrois.com.br', name: 'Mac Frois' },
-      to: [{ email: dados.para, name: dados.nome }],
-      subject: `${primeiro}, suas fotos estão prontas para você escolher`,
+      to: [{ email: dados.para, name: dados.copia ? 'Mac Frois' : dados.nome }],
+      subject: `${dados.copia ? `[Sua cópia · ${dados.nome}] ` : ''}${primeiro}, suas fotos estão prontas para você escolher`,
       htmlContent: html,
       textContent: `${primeiro}, suas fotos estão prontas.\n\nAcesse: ${dados.link}\nSenha (se for pedida): ${dados.codigo}${prazo ? `\nPrazo para escolher: até ${prazo}` : ''}\n\nMac Frois · (48) 99623-1894`,
     }),
@@ -74,7 +79,7 @@ export const enviarAvisoEstudio = async (d: {
     headers: { 'api-key': chave, 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({
       sender: { name: 'Galerias Mac Frois', email: process.env.BREVO_SENDER_EMAIL ?? 'contato@macfrois.com.br' },
-      to: [{ email: process.env.AVISO_EMAIL || process.env.BREVO_REPLY_TO || 'contato@macfrois.com.br' }],
+      to: [{ email: emailEstudio() }],
       subject: assunto,
       htmlContent: html,
       textContent: `${linhas.join('\n')}\n\nAbrir no painel: ${d.link}`,

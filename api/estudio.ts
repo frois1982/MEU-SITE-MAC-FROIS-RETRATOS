@@ -3,10 +3,12 @@ import {
   db, linkLeitura, linkEnvio, apagarArquivos, chaveFoto, criarSessao, lerSessao, cookie,
   hashSenha, iguaisSeguro, erro,
 } from '../servidor/base.js';
-import { enviarEmailGaleria, emailConfigurado } from '../servidor/email.js';
+import { enviarEmailGaleria, emailConfigurado, emailEstudio } from '../servidor/email.js';
+import { registrarEscolha, EscolhaRecusada } from '../servidor/escolha.js';
 import { sincronizarCobranca, descartarCobranca } from '../servidor/pagamentos.js';
 import { asaasConfigurado } from '../servidor/asaas.js';
 import { acharCliente, clienteDaGaleria, dadosCliente } from '../servidor/clientes.js';
+import { atualizarGaleriasDoCliente } from '../servidor/propagar.js';
 import { randomBytes } from 'node:crypto';
 import { acaoEntrega, aoApagarGaleria, listarEntregas, Recusa } from '../servidor/entregas-painel.js';
 import { fotoApagada, MINI_APAGADA } from '../servidor/entregas.js';
@@ -152,7 +154,12 @@ export default async function handler(req: any, res: any) {
       ? await banco.from('clientes').update(campos).eq('id', clienteId)
       : await banco.from('clientes').insert(campos);
     if (error) return erro(res, 500, error.message);
-    return res.status(200).json({ ok: true });
+    let galerias = 0;
+    if (clienteId) {
+      try { galerias = await atualizarGaleriasDoCliente(banco, clienteId, campos); }
+      catch (e: any) { return erro(res, 500, `O cadastro foi salvo, mas as galerias não foram atualizadas. Salve de novo. (${e.message})`); }
+    }
+    return res.status(200).json({ ok: true, galerias });
   }
 
   if (acao === 'cliente_apagar') {
@@ -233,7 +240,7 @@ export default async function handler(req: any, res: any) {
       mini: fotoApagada(f) ? MINI_APAGADA : await linkLeitura(chaveFoto(id, 'm', f.arquivo)),
     })));
     const { senha_hash, ...galeria } = g;
-    return res.status(200).json({ galeria: { ...galeria, tem_senha: !!senha_hash }, fotos: lista, selecionadas: (sel || []).map((s) => s.foto_id), pedidos });
+    return res.status(200).json({ email_estudio: emailEstudio(), galeria: { ...galeria, tem_senha: !!senha_hash }, fotos: lista, selecionadas: (sel || []).map((s) => s.foto_id), pedidos });
   }
 
   if (acao === 'assinar_envio') {
@@ -283,22 +290,38 @@ export default async function handler(req: any, res: any) {
     if (g.status === 'rascunho') campos.status = 'enviada';
     await banco.from('galerias').update(campos).eq('id', id);
     const link = `${origemSite(req)}/galeria/${g.slug}?acesso=${codigo}`;
-    let email: string = 'sem_email';
-    if (corpo.enviar_email !== false && g.cliente_email) {
-      if (!emailConfigurado()) email = 'nao_configurado';
-      else {
-        try {
-          const capa = g.capa_foto_id ? await banco.from('fotos').select('arquivo, chave_r2').eq('id', g.capa_foto_id).single() : null;
-          await enviarEmailGaleria({
-            para: g.cliente_email, nome: g.cliente_nome, titulo: g.titulo, link, codigo, prazo: g.prazo,
-            capa: capa?.data && !fotoApagada(capa.data) ? await linkLeitura(chaveFoto(id, 'm', capa.data.arquivo), 7 * 24 * 3600) : null,
-          });
-          await banco.from('galerias').update({ email_enviado_em: new Date().toISOString() }).eq('id', id);
-          email = 'enviado';
-        } catch (e: any) { email = `falhou: ${e.message}`; }
-      }
+    // Quem recebe: o cliente, o estúdio, os dois ou ninguém. Sem escolha informada, só o cliente.
+    const querCliente = corpo.enviar_email !== false && corpo.para_cliente !== false;
+    const querCopia = corpo.enviar_email !== false && corpo.para_mim === true;
+    const mandar = async (para: string, copia: boolean): Promise<string> => {
+      if (!emailConfigurado()) return 'nao_configurado';
+      try {
+        const capa = g.capa_foto_id ? await banco.from('fotos').select('arquivo, chave_r2').eq('id', g.capa_foto_id).single() : null;
+        await enviarEmailGaleria({
+          para, copia, nome: g.cliente_nome, titulo: g.titulo, link, codigo, prazo: g.prazo,
+          capa: capa?.data && !fotoApagada(capa.data) ? await linkLeitura(chaveFoto(id, 'm', capa.data.arquivo), 7 * 24 * 3600) : null,
+        });
+        return 'enviado';
+      } catch (e: any) { return `falhou: ${e.message}`; }
+    };
+    const email = !querCliente ? 'nao_pedido' : !g.cliente_email ? 'sem_email' : await mandar(g.cliente_email, false);
+    if (email === 'enviado') await banco.from('galerias').update({ email_enviado_em: new Date().toISOString() }).eq('id', id);
+    const copia = querCopia ? await mandar(emailEstudio(), true) : 'nao_pedido';
+    return res.status(200).json({ ok: true, codigo, link, email, copia });
+  }
+
+  // O cliente já escolheu por fora: registra a escolha e fecha a seleção, sem e-mail e sem cobrança.
+  if (acao === 'registrar_escolha') {
+    if (req.method !== 'POST') return erro(res, 405, 'Use POST.');
+    try {
+      return res.status(200).json(await registrarEscolha(id, corpo, {
+        banco, descartarCobranca,
+        novaSenha: () => { const codigo = gerarCodigo(); return { codigo_acesso: codigo, senha_hash: hashSenha(codigo) }; },
+      }));
+    } catch (e: any) {
+      if (!(e instanceof EscolhaRecusada)) console.error('[escolha]', e.message);
+      return erro(res, e instanceof EscolhaRecusada ? e.status : 500, e.message);
     }
-    return res.status(200).json({ ok: true, codigo, link, email });
   }
 
   if (acao === 'atualizar') {

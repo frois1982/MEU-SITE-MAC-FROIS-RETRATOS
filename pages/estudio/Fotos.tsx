@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Copy, FolderOpen, FolderClosed, Heart, Trash2 } from 'lucide-react';
 import { botaoLinha } from './comum';
+import { numero } from '../../lib/codigos';
 
 type Foto = { id: string; arquivo: string; mini: string };
 const grade = 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2';
@@ -11,7 +12,7 @@ const MUITAS = 24; // acima disso, a galeria completa começa recolhida
 const Miniatura: React.FC<{ f: Foto; borda: string; children?: React.ReactNode }> = ({ f, borda, children }) => (
   <figure className={`relative group outline outline-offset-[-1px] ${borda}`}>
     <img src={f.mini} alt={f.arquivo} loading="lazy" decoding="async" className="w-full aspect-[2/3] object-cover bg-zinc-900" />
-    <figcaption className="absolute inset-x-0 bottom-0 bg-black/70 text-[10px] text-zinc-300 px-1.5 py-1 truncate">{f.arquivo}</figcaption>
+    <figcaption className="absolute inset-x-0 bottom-0 bg-black/70 text-xs text-white font-mono px-1.5 py-1 truncate" title={f.arquivo}>{numero(f.arquivo) ?? f.arquivo}</figcaption>
     {children}
   </figure>
 );
@@ -37,7 +38,12 @@ export const Selecionadas: React.FC<{
         </div>
         {fotos.length > 12 && copiar}
       </header>
-      {fotos.length === 0 ? <p className="px-5 py-6 text-xs text-zinc-600">O cliente ainda não escolheu. As fotos escolhidas vão aparecer aqui.</p> : (
+      {fotos.length === 0 ? (
+        <div className="px-5 py-6">
+          <p className="text-xs text-zinc-600">{fechada ? "Escolha fechada sem fotos marcadas." : "O cliente ainda não escolheu. As fotos escolhidas vão aparecer aqui."}</p>
+          {fechada && <button className={`${botaoLinha} mt-4`} onClick={onReabrir}>Reabrir para o cliente alterar</button>}
+        </div>
+      ) : (
         <div className="p-3 md:p-5">
           <div className={grade}>
             {fotos.map((f) => (

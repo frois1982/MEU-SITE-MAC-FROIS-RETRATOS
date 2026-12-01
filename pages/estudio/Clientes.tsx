@@ -76,6 +76,7 @@ export const Clientes: React.FC = () => {
           {entrada('email', 'E-mail', { type: 'email' })}
           {entrada('empresa', 'Empresa ou profissão')}
           {entrada('cidade', 'Cidade')}
+          {form.id && <p className="md:col-span-2 text-[11px] text-zinc-500">Ao salvar, o nome, o e-mail e o WhatsApp também mudam nas galerias deste cliente. O link já enviado continua o mesmo.</p>}
           <label className="text-xs text-zinc-400 md:col-span-2">Anotações
             <textarea rows={4} className={`${campo} mt-1`} placeholder="O que combinaram, preferências, datas importantes…" value={form.observacoes} onChange={(e) => setForm({ ...form, observacoes: e.target.value })} />
           </label>

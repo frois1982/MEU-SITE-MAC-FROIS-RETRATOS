@@ -8,6 +8,7 @@ import { Clientes } from './Clientes';
 import { Entregas } from './Entregas';
 import { EditarPrazo, AtalhosPrazo, PrazoEntrega } from './Prazo';
 import { EntregaPainel } from './EntregaPainel';
+import { RegistrarEscolha } from './RegistrarEscolha';
 import { Enviada } from './Enviada';
 import { Selecionadas, TodasAsFotos } from './Fotos';
 import './estudio.css';
@@ -317,6 +318,8 @@ const Detalhe: React.FC<{ id: string }> = ({ id }) => {
   const [copiado, setCopiado] = useState('');
   const [aviso, setAviso] = useState('');
   const [enviada, setEnviada] = useState<{ email: string; codigo: string } | null>(null);
+  const [paraCliente, setParaCliente] = useState(true);
+  const [paraMim, setParaMim] = useState(false);
   const nav = useNavigate();
   // Ao atualizar sozinho, mantém os links das miniaturas (valem 3 h) para as fotos não recarregarem a cada vez.
   const links = useRef(new Map<string, { url: string; ate: number }>());
@@ -349,21 +352,43 @@ Prazo para escolher: até ${dataBR(g.prazo)}` : ''}
 
 Qualquer dúvida, estou por aqui. Mac Frois`;
   const whatsapp = linkWhats(g.cliente_whatsapp, mensagemWhats);
+  const vaiParaCliente = paraCliente && !!g.cliente_email;
+  const algumEmail = vaiParaCliente || paraMim;
   const liberar = async (acao: 'liberar' | 'reenviar', enviarEmail = true) => {
     const primeiraVez = g.status === 'rascunho';
-    setAviso('Enviando…');
+    setAviso(enviarEmail && algumEmail ? 'Enviando…' : 'Liberando…');
     try {
-      const r = await api(acao, { id, enviar_email: enviarEmail });
-      setAviso(
+      const r = await api(acao, { id, enviar_email: enviarEmail && algumEmail, para_cliente: vaiParaCliente, para_mim: paraMim });
+      const falha = (v: string) => String(v).replace(/^falhou: /, '');
+      const frases = [
         r.email === 'enviado' ? `E-mail enviado para ${g.cliente_email} com o link e a senha ${r.codigo}.`
-        : r.email === 'sem_email' ? `Galeria liberada com a senha ${r.codigo}. Sem e-mail cadastrado: envie pelo WhatsApp.`
-        : r.email === 'nao_configurado' ? `Galeria liberada (senha ${r.codigo}), mas o envio de e-mail ainda não está configurado neste servidor.`
-        : `Galeria liberada (senha ${r.codigo}), mas o e-mail falhou: ${String(r.email).replace(/^falhou: /, '')}`,
-      );
+        : r.email === 'sem_email' ? 'O cliente não tem e-mail cadastrado: envie pelo WhatsApp.'
+        : r.email === 'nao_configurado' ? 'O envio de e-mail ainda não está configurado neste servidor.'
+        : r.email === 'nao_pedido' ? 'Nada foi enviado ao cliente.'
+        : `O e-mail para o cliente falhou: ${falha(r.email)}`,
+        r.copia === 'enviado' ? `Sua cópia foi para ${d.email_estudio}.`
+        : !r.copia || r.copia === 'nao_pedido' ? ''
+        : `Sua cópia não saiu: ${r.copia === 'nao_configurado' ? 'e-mail não configurado.' : falha(r.copia)}`,
+      ];
+      setAviso(`Galeria liberada com a senha ${r.codigo}. ${frases.filter(Boolean).join(' ')}`);
       await carregar();
-      if (primeiraVez) setEnviada({ email: r.email, codigo: r.codigo });
+      if (primeiraVez && enviarEmail) setEnviada({ email: r.email, codigo: r.codigo });
     } catch (e: any) { setAviso(e.message); }
   };
+  const destinatarios = (
+    <fieldset className="w-full flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-zinc-300">
+      <legend className="sr-only">Quem recebe o e-mail</legend>
+      <span className="text-zinc-500">E-mail com o link e a senha para:</span>
+      <label className={`inline-flex items-center gap-2 ${g.cliente_email ? '' : 'text-zinc-600'}`}>
+        <input type="checkbox" className="accent-[#d4a54a]" checked={vaiParaCliente} disabled={!g.cliente_email} onChange={(e) => setParaCliente(e.target.checked)} />
+        {g.cliente_email ? <span className="break-all">o cliente ({g.cliente_email})</span> : 'o cliente (sem e-mail cadastrado)'}
+      </label>
+      <label className="inline-flex items-center gap-2">
+        <input type="checkbox" className="accent-[#d4a54a]" checked={paraMim} onChange={(e) => setParaMim(e.target.checked)} />
+        <span className="break-all">mim, uma cópia ({d.email_estudio})</span>
+      </label>
+    </fieldset>
+  );
 
   const capa = d.fotos.find((f: any) => f.id === g.capa_foto_id) ?? d.fotos[0];
 
@@ -395,11 +420,10 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex-1 min-w-[240px]">
               <p className="text-white">Pronta para enviar?</p>
-              <p className="text-xs text-zinc-500 mt-1">
-                Ao liberar, o sistema cria uma senha de acesso{g.cliente_email ? <> e envia um e-mail para <b className="text-zinc-300">{g.cliente_email}</b> com o link e a senha</> : ' (sem e-mail cadastrado: você envia pelo WhatsApp)'}.
-              </p>
+              <p className="text-xs text-zinc-500 mt-1">Ao liberar, o sistema cria uma senha de acesso. Escolha abaixo quem recebe o e-mail; sem marcar ninguém, você envia pelo WhatsApp.</p>
             </div>
-            <button className={botao} disabled={!d.fotos.length} onClick={() => liberar('liberar')}>{g.cliente_email ? 'Liberar e enviar e-mail' : 'Liberar galeria'}</button>
+            <button className={botao} disabled={!d.fotos.length} onClick={() => liberar('liberar')}>{algumEmail ? 'Liberar e enviar e-mail' : 'Liberar sem e-mail'}</button>
+            {destinatarios}
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
@@ -412,12 +436,19 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
             <button className={botaoLinha} onClick={() => copiar(mensagemWhats, 'msg')}>{copiado === 'msg' ? <Check size={14} /> : <Copy size={14} />} Copiar mensagem</button>
             <button className={botaoLinha} onClick={() => copiar(linkCliente, 'link')}>{copiado === 'link' ? <Check size={14} /> : <Copy size={14} />} Copiar link</button>
             <a className={botaoLinha} href={`/galeria/${g.slug}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Ver como cliente</a>
-            {g.cliente_email && <button className={botaoLinha} onClick={() => liberar('reenviar')}>Reenviar e-mail</button>}
             {!g.codigo_acesso && <button className={botaoLinha} onClick={() => liberar('liberar', false)}>Criar senha de acesso</button>}
+            <div className="w-full flex flex-wrap items-center gap-4 border-t border-zinc-900 pt-3 mt-1">
+              <div className="flex-1 min-w-[240px]">{destinatarios}</div>
+              <button className={botaoLinha} disabled={!algumEmail} onClick={() => liberar('reenviar')}>{g.email_enviado_em ? 'Reenviar e-mail' : 'Enviar e-mail'}</button>
+            </div>
           </div>
         )}
         {aviso && <p className="mt-4 text-sm text-[#f0cf86]">{aviso}</p>}
       </div>
+
+      {(g.status === 'rascunho' || g.status === 'enviada') && d.fotos.length > 0 && (
+        <RegistrarEscolha key={`escolha-${id}`} id={id} fotos={d.fotos} selecionadas={d.selecionadas} contratadas={g.fotos_contratadas} onFim={carregar} />
+      )}
 
       {/* Pedidos */}
       {d.pedidos.length > 0 && (
