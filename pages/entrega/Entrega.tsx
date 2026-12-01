@@ -75,7 +75,7 @@ const Prazos: React.FC<{ d: DadosEntrega }> = ({ d }) => (
   <section className="max-w-5xl mx-auto px-5 py-16 grid md:grid-cols-3 gap-4" aria-label="Prazos">
     {[
       [`Até ${dataCurta(d.ate)}`, 'Download na galeria', `Você tem ${d.dias} dias para ver e baixar. Depois, a galeria é fechada.`],
-      [`${d.diasGuarda} dias`, 'Guarda dos arquivos', `Os arquivos e as cópias de segurança são excluídos em ${dataCurta(d.apagarEm)}. Depois disso não é possível recuperar.`],
+      [`${d.diasGuarda} dias`, 'Guarda dos arquivos', `Em ${dataCurta(d.apagarEm)}, os arquivos e as cópias de segurança são excluídos, com remoção definitiva em até 30 dias. Depois dessa data, não garantimos a recuperação.`],
       ['Agora', 'Guarde uma cópia', 'Baixe assim que receber, confira se os arquivos abrem e guarde em local seguro.'],
     ].map(([destaque, titulo, texto]) => (
       <div key={titulo} className="border border-[#d4a54a]/30 p-6">
