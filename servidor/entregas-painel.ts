@@ -62,12 +62,18 @@ export const acaoEntrega = async (acao: string, galeriaId: string, corpo: any, s
     }
   }
 
-  const { data: g } = await s.banco.from('galerias').select('id, status').eq('id', galeriaId).single();
+  const { data: g } = await s.banco.from('galerias').select('id, status, cliente_nome').eq('id', galeriaId).single();
   if (!g) throw new Recusa(404, 'Galeria não encontrada.');
   const linha = await ler(s.banco, galeriaId);
   if (!configurado) throw new Recusa(503, 'A ligação com o Google Drive ainda não está configurada.');
 
   if (acao === 'entrega_pastas') return { pastas: await chamar('pastas') };
+
+  // Para o cliente que ainda não tem pasta (cadastrado antes, ou se a criação automática falhou).
+  if (acao === 'entrega_criar_pasta') {
+    const nova = await chamar<{ id: string; nome: string }>('criar_pasta', { nome: g.cliente_nome });
+    return { escolhida: nova.id, pastas: await chamar('pastas') };
+  }
 
   // Liga a galeria a uma pasta do Drive (ou relê a pasta, depois de trocar arquivos).
   if (acao === 'entrega_pasta') {

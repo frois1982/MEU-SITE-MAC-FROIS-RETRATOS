@@ -246,4 +246,65 @@ caso('site: libera e encerra antes do prazo, sem adiar a exclusão', () => {
   assert.equal(p.acesso, 'PRIVATE'); assert.equal(f.status, 'encerrada'); assert.ok(f.ate <= l.ate); assert.equal(f.apagarEm, l.apagarEm);
 });
 
+caso('pasta do cliente: nasce com "Entrega" e "Arquivos do Mac", sem nada compartilhado, e repetir não duplica', () => {
+  const m = mundo(); const r = m.ctx.criarPasta('  Maria  da/Silva ');
+  assert.equal(r.nome, 'Maria da Silva'); assert.equal(r.criada, true);
+  const dona = [...m.itens.values()].filter((x) => x.pais.includes(m.raiz)); assert.equal(dona.length, 1);
+  const dentro = [...m.itens.values()].filter((x) => x.pais.includes(dona[0].id));
+  assert.deepEqual(dentro.map((x) => x.nome).sort(), ['Arquivos do Mac', 'Entrega']);
+  assert.ok([dona[0], ...dentro].every((x) => x.acesso === 'PRIVATE'));
+  assert.equal(r.id, dentro.find((x) => x.nome === 'Entrega').id);
+  const de_novo = m.ctx.criarPasta('maria da silva');
+  assert.deepEqual([de_novo.id, de_novo.nome, de_novo.criada], [r.id, 'Maria da Silva', false]);
+  assert.equal([...m.itens.values()].filter((x) => x.pais.includes(m.raiz)).length, 1);
+  assert.throws(() => m.ctx.criarPasta(' '), /nome/);
+});
+
+caso('pasta do cliente: a lista mostra o nome dele e o código da subpasta "Entrega"; pasta antiga segue valendo', () => {
+  const m = mundo(); const r = m.ctx.criarPasta('Maria'); m.novo('velha', 'Joana', [m.raiz]);
+  const lista = JSON.parse(JSON.stringify(m.ctx.listarPastas()));
+  assert.deepEqual(lista.map((p) => [p.nome, p.id]).sort(), [['Joana', 'velha'], ['Maria', r.id]]);
+  assert.equal(m.ctx.criarPasta('Joana').id, 'velha');
+  assert.equal([...m.itens.values()].filter((x) => x.pais.includes('velha')).length, 0);
+});
+
+caso('pasta do cliente: só a "Entrega" vai ao ar e à lixeira; a parte privada nunca é aberta, lida nem apagada', () => {
+  const m = mundo(); m.props.APAGAR = 'sim'; const r = m.ctx.criarPasta('Maria');
+  const dona = [...m.itens.values()].find((x) => x.nome === 'Maria');
+  const privada = [...m.itens.values()].find((x) => x.nome === 'Arquivos do Mac');
+  const entrega = m.itens.get(r.id);
+  m.novo('f1', 'final.jpg', [r.id], { pasta: false }); const bruta = m.novo('s1', 'bruta.jpg', [privada.id], { pasta: false });
+  assert.deepEqual([...m.ctx.conferirPasta(r.id).arquivos].map((x) => x.nome), ['final.jpg']);
+  assert.equal(m.ctx.conferirPasta(r.id).nome, 'Maria');
+  for (const id of [dona.id, privada.id]) {
+    assert.throws(() => m.ctx.liberar(id, 5, T0), undefined, id);
+    assert.throws(() => m.ctx.conferirPasta(id), undefined, id);
+  }
+  const e = m.ctx.liberar(r.id, 5, T0);
+  assert.equal(e.nome, 'Maria'); assert.equal(e.teste, false); assert.equal(e.ate - T0, 5 * DIA);
+  assert.equal(entrega.acesso, 'LINK');
+  for (const x of [dona, privada, bruta]) assert.equal(x.acesso, 'PRIVATE');
+  m.ctx.rotina(T0 + 5 * DIA); assert.equal(entrega.acesso, 'PRIVATE');
+  m.ctx.rotina(T0 + 90 * DIA); assert.deepEqual(m.apagados, [r.id]); assert.equal(dona.lixo, false); assert.equal(privada.lixo, false);
+});
+
+caso('pasta do cliente que volta depois de uma entrega ganha "(2)", e ZZ usa o relógio de teste', () => {
+  const m = mundo(); const um = m.ctx.criarPasta('ZZ Ensaio'); const e = m.ctx.liberar(um.id, 5, T0);
+  assert.equal(e.teste, true); assert.equal(e.ate - T0, 5 * MIN);
+  const dois = m.ctx.criarPasta('ZZ Ensaio'); assert.equal(dois.nome, 'ZZ Ensaio (2)'); assert.notEqual(dois.id, um.id);
+});
+
+caso('subpasta chamada "Entrega" só vale logo abaixo da pasta do cliente', () => {
+  const m = mundo(); m.novo('c1', 'Cliente', [m.raiz]); m.novo('sub', 'Outra', ['c1']); m.novo('funda', 'Entrega', ['sub']);
+  m.novo('fora', 'Fora', ['meu-drive']); m.novo('longe', 'Entrega', ['fora']);
+  for (const id of ['funda', 'longe', 'sub']) assert.throws(() => m.ctx.liberar(id, 5, T0), undefined, id);
+});
+
+caso('site: criar pasta exige a senha', () => {
+  const m = mundo(); m.props.CHAVE = SENHA;
+  assert.equal(pedir(m, { acao: 'criar_pasta', nome: 'Maria', chave: 'errada' }).ok, false);
+  assert.equal([...m.itens.values()].filter((x) => x.pais.includes(m.raiz)).length, 0);
+  assert.equal(pedir(m, { acao: 'criar_pasta', nome: 'Maria', chave: SENHA }).dados.criada, true);
+});
+
 console.log(`\n${total} testes passaram.`);

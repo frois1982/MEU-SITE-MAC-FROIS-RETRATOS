@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const EU = 'dono@exemplo.test';
 function mundo() {
   const itens = new Map(), props = {}, apagados = [], esperas = [];
+  let criadas = 0;
   const chamadas = { lotes: 0, permissoes: 0, retiradas: 0 }, paginas = new Map();
   // Atraso do Google: por algumas consultas o link retirado ainda aparece.
   const permissoes = (x) => {
@@ -19,6 +20,8 @@ function mundo() {
       getParents: () => iterar(o.pais.map((p) => itens.get(p))),
       getFiles: () => iterar([...itens.values()].filter((x) => !x.pasta && x.pais.includes(id))),
       getFolders: () => iterar([...itens.values()].filter((x) => x.pasta && x.pais.includes(id))),
+      getFoldersByName: (n) => iterar([...itens.values()].filter((x) => x.pasta && x.pais.includes(id) && x.nome === n)),
+      createFolder: (n) => novo('novo-' + (++criadas), n, [id]),
       setSharing: (a) => { if (a === 'PRIVATE') throw new Error('Acesso negado: DriveApp.'); o.acesso = a; },
     };
     itens.set(id, o); return o;

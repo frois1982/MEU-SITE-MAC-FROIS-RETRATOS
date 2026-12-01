@@ -1,7 +1,10 @@
 /**
  * Mac Frois · Entregas — automação das pastas de entrega no Google Drive (Google Apps Script).
  *
- * O que faz, SOMENTE nas subpastas de "Mac Frois - Entregas" que foram liberadas por aqui:
+ * Cada cliente tem uma pasta em "Mac Frois - Entregas" com duas dentro: "Entrega" (só ela é compartilhada) e
+ * "Arquivos do Mac" (nunca é compartilhada nem apagada por este programa). Pasta antiga, sem "Entrega", vale inteira.
+ *
+ * O que faz, SOMENTE nas pastas de entrega que foram liberadas por aqui:
  *   1. libera a pasta para "qualquer pessoa com o link" (só leitura);
  *   2. retira o acesso quando o prazo de download vence (no máximo 15 dias);
  *   3. aos 90 dias da liberação, move a pasta para a LIXEIRA (se a regra estiver ligada).
@@ -22,6 +25,8 @@ var GUARDA_DE_TESTE = 6; // nas pastas ZZ, apaga 6 minutos depois de liberar
 var DIA_MS = 24 * 60 * 60 * 1000;
 var MINUTO_MS = 60 * 1000;
 var PREFIXO = 'entrega:';
+var NOME_ENTREGA = 'Entrega';
+var NOME_PRIVADA = 'Arquivos do Mac';
 var TIPO_PASTA = 'application/vnd.google-apps.folder';
 var LIMITE_AO_FECHAR_MS = 4 * 60 * 1000;
 
@@ -36,16 +41,55 @@ function ehTeste_(nome) {
   return nome.indexOf('ZZ ') === 0;
 }
 
-/** Devolve a pasta só se ela for uma entrega legítima: filha direta da raiz, sua e fora da lixeira. */
+/** A única pasta acima desta (null se não houver ou se houver mais de uma). */
+function paiUnico_(pasta) {
+  var pais = pasta.getParents();
+  var pai = pais.hasNext() ? pais.next() : null;
+  return pai && !pais.hasNext() ? pai : null;
+}
+
+/** Primeira subpasta com esse nome que não esteja na lixeira. */
+function subpasta_(pasta, nome) {
+  var achadas = pasta.getFoldersByName(nome);
+  while (achadas.hasNext()) {
+    var s = achadas.next();
+    if (!s.isTrashed()) return s;
+  }
+  return null;
+}
+
+/** A pasta do cliente: a própria (modelo antigo) ou a que está acima de "Entrega". null = não é pasta de entrega. */
+function pastaDoCliente_(pasta) {
+  var pai = paiUnico_(pasta);
+  if (!pai) return null;
+  if (pai.getId() === RAIZ_ID) return pasta;
+  if (pasta.getName() !== NOME_ENTREGA) return null;
+  var avo = paiUnico_(pai);
+  return avo && avo.getId() === RAIZ_ID ? pai : null;
+}
+
+/** Nome para o registro e para o relógio de teste: sempre o do cliente. */
+function nomeDaEntrega_(pasta) {
+  var dona = pastaDoCliente_(pasta);
+  return dona ? dona.getName() : pasta.getName();
+}
+
+/** Nunca compartilha a pasta do cliente inteira quando há uma parte privada dentro dela. */
+function recusarComPrivada_(pasta) {
+  if (subpasta_(pasta, NOME_PRIVADA) || subpasta_(pasta, NOME_ENTREGA)) {
+    throw new Error('Escolha de novo a pasta no painel: a entrega é a subpasta "' + NOME_ENTREGA + '".');
+  }
+}
+
+/** Devolve a pasta só se ela for uma entrega legítima: pasta do cliente (ou a "Entrega" dele), sua e fora da lixeira. */
 function pastaSegura_(id) {
   if (!id || id === RAIZ_ID) throw new Error('Pasta não permitida: ' + id);
   var pasta = DriveApp.getFolderById(id);
-  var pais = pasta.getParents();
-  var pai = pais.hasNext() ? pais.next() : null;
-  if (!pai || pai.getId() !== RAIZ_ID || pais.hasNext()) {
-    throw new Error('Esta pasta não está diretamente dentro de "Mac Frois - Entregas": ' + pasta.getName());
+  var dona = pastaDoCliente_(pasta);
+  if (!dona) {
+    throw new Error('Esta pasta não é uma entrega de "Mac Frois - Entregas": ' + pasta.getName());
   }
-  if (pasta.isTrashed()) throw new Error('A pasta está na lixeira: ' + pasta.getName());
+  if (pasta.isTrashed() || dona.isTrashed()) throw new Error('A pasta está na lixeira: ' + pasta.getName());
   var dono = pasta.getOwner();
   if (!dono || dono.getEmail() !== Session.getEffectiveUser().getEmail()) {
     throw new Error('A pasta não é sua: ' + pasta.getName());
@@ -80,15 +124,16 @@ function liberar(id, dias, agora) {
     throw new Error('O prazo de download vai de 1 a ' + MAX_DIAS_DOWNLOAD + ' dias.');
   }
   var pasta = pastaSegura_(id);
+  recusarComPrivada_(pasta);
   var antiga = ler_(id);
   if (antiga && antiga.status === 'apagada') throw new Error('Essa entrega já terminou e a pasta foi para a lixeira.');
-  var teste = ehTeste_(pasta.getName());
+  var teste = ehTeste_(nomeDaEntrega_(pasta));
   var unidade = teste ? MINUTO_MS : DIA_MS;
   var liberadaEm = antiga ? antiga.liberadaEm : agora;
   var apagarEm = liberadaEm + (teste ? GUARDA_DE_TESTE : DIAS_GUARDA) * unidade;
   if (agora >= apagarEm) throw new Error('O prazo de guarda dessa entrega já acabou.');
   var entrega = {
-    id: id, nome: pasta.getName(), teste: teste, status: 'liberada',
+    id: id, nome: nomeDaEntrega_(pasta), teste: teste, status: 'liberada',
     liberadaEm: liberadaEm, ate: Math.min(agora + dias * unidade, apagarEm), apagarEm: apagarEm,
   };
   // Primeiro registra, depois abre: nunca fica uma pasta aberta sem prazo anotado.
@@ -236,7 +281,7 @@ function rotina(agora) {
         if (!passouDaGuarda) return;
         var modo = modoApagar_();
         // O relógio de teste só vale enquanto a pasta continuar se chamando "ZZ ...".
-        if (e.teste !== ehTeste_(pasta.getName())) throw new Error('A pasta mudou de nome (teste/real): ' + pasta.getName());
+        if (e.teste !== ehTeste_(nomeDaEntrega_(pasta))) throw new Error('A pasta mudou de nome (teste/real): ' + nomeDaEntrega_(pasta));
         if (modo !== 'sim' && !(modo === 'teste' && e.teste)) {
           feito.push('iria para a lixeira (regra desligada): ' + e.nome);
           return;
@@ -262,7 +307,7 @@ function rotina(agora) {
 }
 
 /* ——— Ligação com o site ———
- * O site pede por aqui: listar, conferir, liberar e encerrar. NÃO existe pedido de apagar:
+ * O site pede por aqui: listar, criar pasta, conferir, liberar e encerrar. NÃO existe pedido de apagar:
  * a exclusão é feita só pela rotina, nunca a partir de fora.
  */
 
@@ -287,22 +332,59 @@ function arquivosDaPasta_(pasta) {
   return lista.sort(function (x, y) { return (x.sala + '/' + x.nome).localeCompare(y.sala + '/' + y.nome, 'pt-BR', { numeric: true }); });
 }
 
-/** Pastas de entrega: só as filhas diretas de "Mac Frois - Entregas". */
+/** Uma linha por cliente: o nome é o dele; o código é o da pasta que vai para o cliente. */
 function listarPastas() {
   var pastas = DriveApp.getFolderById(RAIZ_ID).getFolders();
   var lista = [];
   while (pastas.hasNext()) {
     var p = pastas.next();
     if (p.isTrashed()) continue;
-    var registro = ler_(p.getId());
-    lista.push({ id: p.getId(), nome: p.getName(), status: registro ? registro.status : null });
+    var entrega = subpasta_(p, NOME_ENTREGA);
+    // Modelo novo com a "Entrega" removida: não sobra nada que possa ir para o cliente.
+    if (!entrega && subpasta_(p, NOME_PRIVADA)) continue;
+    var alvo = entrega || p;
+    var registro = ler_(alvo.getId());
+    lista.push({ id: alvo.getId(), nome: p.getName(), status: registro ? registro.status : null });
   }
   return lista.sort(function (x, y) { return y.nome.localeCompare(x.nome, 'pt-BR', { numeric: true }); });
 }
 
+/**
+ * Cria a pasta do cliente com "Entrega" e "Arquivos do Mac". Repetir o pedido devolve a mesma.
+ * Cliente que volta, com a pasta anterior já usada numa entrega, ganha "Nome (2)".
+ */
+function criarPasta(nome) {
+  nome = String(nome || '').replace(/[\\/\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (nome.length < 2) throw new Error('Informe o nome do cliente.');
+  var raiz = DriveApp.getFolderById(RAIZ_ID);
+  var existentes = {};
+  var pastas = raiz.getFolders();
+  while (pastas.hasNext()) {
+    var p = pastas.next();
+    if (!p.isTrashed()) existentes[p.getName().toLowerCase()] = p;
+  }
+  for (var n = 1; n <= 50; n++) {
+    var tentativa = n === 1 ? nome : nome + ' (' + n + ')';
+    var achada = existentes[tentativa.toLowerCase()];
+    if (!achada) {
+      var nova = raiz.createFolder(tentativa);
+      var dentro = nova.createFolder(NOME_ENTREGA);
+      nova.createFolder(NOME_PRIVADA);
+      return { id: dentro.getId(), nome: tentativa, criada: true };
+    }
+    var entrega = subpasta_(achada, NOME_ENTREGA);
+    var alvo = entrega || achada;
+    // Pasta que já existe fica exatamente como está.
+    if (!ler_(alvo.getId())) return { id: alvo.getId(), nome: achada.getName(), criada: false };
+  }
+  throw new Error('Já existem pastas demais com o nome ' + nome + '.');
+}
+
 function conferirPasta(id) {
   var pasta = pastaSegura_(id);
-  return { id: id, nome: pasta.getName(), arquivos: arquivosDaPasta_(pasta) };
+  // Entrega já ligada pelo modelo antigo continua podendo ser relida; a parte privada, nunca.
+  recusarComPrivada_(pasta);
+  return { id: id, nome: nomeDaEntrega_(pasta), arquivos: arquivosDaPasta_(pasta) };
 }
 
 /** Fecha o acesso antes do prazo (a exclusão continua marcada para a mesma data). */
@@ -336,6 +418,7 @@ function conferirChave_(recebida) {
 function atender_(pedido) {
   conferirChave_(pedido.chave);
   if (pedido.acao === 'pastas') return listarPastas();
+  if (pedido.acao === 'criar_pasta') return comTrava_(function () { return criarPasta(pedido.nome); });
   if (pedido.acao === 'conferir') return conferirPasta(String(pedido.pasta || ''));
   if (pedido.acao === 'liberar') return comTrava_(function () { return liberar(String(pedido.pasta || ''), pedido.dias); });
   if (pedido.acao === 'encerrar') return comTrava_(function () { return encerrar(String(pedido.pasta || '')); });
