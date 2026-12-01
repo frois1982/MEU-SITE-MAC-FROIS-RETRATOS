@@ -240,7 +240,7 @@ export const Products: React.FC = () => {
                 <p className="text-zinc-600 text-xs">ou R$ 297 no evergreen</p>
               </div>
               <a
-                href="/retratos-que-vendem"
+                href="/retratos-que-vendem?src=site-produtos"
                 className="block w-full text-center py-3 bg-gold-600 text-black text-xs tracking-[0.3em] uppercase hover:bg-gold-500 transition-all duration-300 font-semibold"
               >
                 Ver o Curso
@@ -272,7 +272,7 @@ export const Products: React.FC = () => {
                 <p className="text-zinc-600 text-xs">Acesso imediato na Hotmart</p>
               </div>
               <a
-                href="/metodo-frois/minicurso.html"
+                href="/metodo-frois/minicurso.html?src=site-produtos"
                 className="block w-full text-center py-3 border border-zinc-600 text-zinc-300 text-xs tracking-[0.3em] uppercase hover:border-gold-600 hover:text-gold-500 transition-all duration-300"
               >
                 Ver o Curso
