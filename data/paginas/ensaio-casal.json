@@ -8,7 +8,18 @@
  "intro": "Um ensaio para o casal que quer se ver como é: sem pose engessada, com direção leve e fotos em preto e branco ou cor, no estúdio no Estreito ou na natureza da Grande Florianópolis. Você escolhe o pacote, o local e leva para casa as fotos digitais e, nos pacotes maiores, um quadro para a parede do quarto.",
  "whatsapp": "o ensaio de casal",
  "pagina": "ensaio de casal",
- "galeria": [],
+ "galeria": [
+  { "src": "/casal/casal-sorrindo-poltrona-ajustando-paleto.webp", "larga": true, "alt": "Ensaio de casal em Florianópolis: ela, de vestido claro, ajeita o paletó dele e os dois sorriem em uma sala de luz quente" },
+  { "src": "/casal/casal-olhar-carinho-poltrona.webp", "larga": true, "alt": "Ela toca o queixo dele e os dois se olham sorrindo, sentados em poltrona verde" },
+  { "src": "/casal/casal-abracado-poltrona-verde.webp", "alt": "Casal sorrindo em poltrona verde, ela abraçando-o por trás" },
+  { "src": "/casal/casal-retrato-elegante-sala-madeira.webp", "alt": "Retrato elegante de casal: ela em pé, de vestido claro, e ele sentado, de terno azul-marinho, em sala de madeira" },
+  { "src": "/casal/casal-mesa-biblioteca.webp", "alt": "Ele sentado à mesa e ela em pé ao lado, em ambiente de biblioteca" },
+  { "src": "/casal/casal-retrato-classico-azul-marinho.webp", "alt": "Retrato clássico de casal, ela em pé com a mão no ombro dele, os dois olhando para a câmera" },
+  { "src": "/casal/casal-troca-de-olhar-sofa.webp", "alt": "Troca de olhar entre o casal no sofá, ele de perfil em primeiro plano" },
+  { "src": "/casal/casal-biblioteca-maos-no-ombro.webp", "alt": "Ela sentada à mesa e ele em pé atrás, com a mão no ombro dela, sob a luz de uma luminária" },
+  { "src": "/casal/casal-biblioteca-olhar-direto.webp", "alt": "Casal olhando direto para a câmera na biblioteca, ele atrás com as mãos nos ombros dela" },
+  { "src": "/casal/casal-biblioteca-abraco-por-tras.webp", "alt": "Abraço por trás na biblioteca: os braços dela repousam sobre os ombros dele" }
+ ],
  "secoes": [
   {
    "h2": "Para quem é o ensaio de casal",
