@@ -12,15 +12,20 @@ const compilar = (arq) => {
 };
 const painel = compilar('servidor/entregas-painel.ts');
 const base = compilar('servidor/entregas.ts');
+const escolhaDrive = compilar('servidor/escolha-drive.ts');
 
 /** Só o que o código usa do Supabase. "semTabela" imita o banco antes do arquivo 005. */
 const bancoFalso = ({ semTabela = false } = {}) => {
-  const tabelas = { galerias: [], entregas: [], fotos: [] };
+  const tabelas = { galerias: [], entregas: [], fotos: [], selecoes: [] };
   const from = (nome) => {
     let acao = 'ler', dados, maximo = Infinity; const filtros = [];
     const rodar = () => {
       if (semTabela && nome === 'entregas') return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.entregas' in the schema cache" } };
       const t = tabelas[nome], acha = () => t.filter((l) => filtros.every(([k, v, teste]) => (teste ? teste(l[k], v) : l[k] === v)));
+      if (acao === 'upsert' && nome === 'fotos') {
+        for (const d of dados) if (!t.some((l) => l.galeria_id === d.galeria_id && l.arquivo === d.arquivo)) t.push({ id: 'foto-' + t.length, ...structuredClone(d) });
+        return { error: null };
+      }
       if (acao === 'upsert') {
         if (t.some((l) => l.pasta_id === dados.pasta_id && l.galeria_id !== dados.galeria_id)) return { error: { code: '23505', message: 'duplicate' } };
         const i = t.findIndex((l) => l.galeria_id === dados.galeria_id);
@@ -254,6 +259,31 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     assert.ok(!JSON.stringify(r).includes('segredo'));
   });
 
+  const jpeg = (largura, altura) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, altura >> 8, altura & 255, largura >> 8, largura & 255, 1, 1, 17, 0, 0xff, 0xd9]).toString('base64');
+  await caso('buscar no Drive: as cópias vêm do próprio Drive, aos poucos, e o ZIP entra na entrega quando fica pronto', async () => {
+    const c = cenario(); await c.fazer('entrega_pasta', { pasta_id: PASTA });
+    const gravadas = [], pedidos = []; let passosDoZip = 0, ruim = false;
+    const real = c.s.drive;
+    c.s.gravarCopia = async (chave) => { gravadas.push(chave); };
+    c.s.drive = async (acao, d) => {
+      if (acao === 'miniaturas') { pedidos.push(d.ids.length); return d.ids.map((id) => ({ id, grande: ruim ? 'eA==' : jpeg(2048, 1365), mini: jpeg(640, 427) })); }
+      if (acao === 'zip') return { pronto: ++passosDoZip > 1, enviado: passosDoZip * 50, total: 100 };
+      return real(acao, d);
+    };
+    ruim = true; await recusa(c.fazer('entrega_copias'), 502, /imagem válida/); assert.equal(gravadas.length, 0); ruim = false;
+    const r = await c.fazer('entrega_copias');
+    assert.equal(r.faltam, 0); assert.equal(gravadas.length, 4); assert.ok(gravadas.every((k) => k.startsWith('g/g1/e/')));
+    const foto = c.banco.tabelas.entregas[0].arquivos.find((a) => a.tipo === 'foto');
+    assert.deepEqual([foto.previa, foto.largura, foto.altura], [true, 2048, 1365]);
+    await c.fazer('entrega_copias'); assert.equal(pedidos.length, 2, 'sem foto faltando, não pede de novo');
+    c.m.novo(ID('zipnovo'), 'Maria - fotos em alta.zip', [PASTA], { pasta: false });
+    const um = await c.fazer('entrega_zip'); assert.equal(um.zip.pronto, false); assert.equal(um.entrega, undefined);
+    const dois = await c.fazer('entrega_zip'); assert.equal(dois.zip.pronto, true);
+    assert.ok(dois.entrega.arquivos.some((a) => a.nome === 'Maria - fotos em alta.zip')); assert.equal(dois.entrega.impedimento, null);
+    await c.fazer('entrega_liberar', { dias: 5 });
+    for (const acao of ['entrega_copias', 'entrega_zip']) await recusa(c.fazer(acao), 409, /Encerre/);
+  });
+
   await caso('reler a mesma pasta não zera os 90 dias; vencida a guarda, não dá para reabrir', async () => {
     const c = cenario(); await c.fazer('entrega_pasta', { pasta_id: PASTA }); await c.previas(['f1', 'f2']); await c.fazer('entrega_liberar', { dias: 5 });
     const antes = c.banco.tabelas.entregas[0].apagar_em;
@@ -264,6 +294,90 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
       await recusa(c.fazer(acao, corpo), 409, /guarda/);
     }
     assert.equal((await c.fazer('entrega_ver')).entrega.guardaVencida, true);
+  });
+
+  /** Um cliente novo com ensaio na "Escolha", ligado ao programa do Drive de verdade (sobre o Drive de mentira). */
+  const ensaio = (nomes, cliente = 'Maria Silva') => {
+    const c = cenario();
+    const r = c.m.ctx.criarPasta(cliente);
+    const por = (nome) => [...c.m.itens.values()].find((x) => x.pasta && x.nome === nome && x.pais.some((p) => c.m.itens.get(p)?.nome === cliente));
+    const escolha = por('Escolha');
+    nomes.forEach((n, i) => c.m.novo(ID('e' + i), n, [escolha.id], { pasta: false }));
+    // Os códigos das pastas novas precisam parecer com os do Drive.
+    const idEntrega = 'pasta-entrega-do-cliente-01';
+    const entrega = c.m.itens.get(r.id);
+    c.m.itens.delete(r.id); c.m.novo(idEntrega, entrega.nome, entrega.pais);
+    c.banco.tabelas.galerias.push({ id: 'g3', status: 'rascunho', cliente_nome: cliente, capa_foto_id: null });
+    const pedidos = [], gravadas = [];
+    Object.assign(c.m.ctx.Utilities, { base64Encode: (x) => Buffer.from(x).toString('base64') });
+    c.m.ctx.ScriptApp.getOAuthToken = () => 'ficha';
+    c.m.ctx.UrlFetchApp = { fetch: (url) => { pedidos.push(url); const l = url.endsWith('=s640') ? 640 : 1600; return { getResponseCode: () => 200, getContent: () => [...Buffer.from(jpeg(l, Math.round(l * 2 / 3)), 'base64')] }; } };
+    c.s.gravarCopia = async (chave) => { gravadas.push(chave); };
+    const rodar = (acao, corpo = {}) => escolhaDrive.acaoDrive(acao, 'g3', corpo, c.s);
+    const daGaleria = () => c.banco.tabelas.fotos.filter((f) => f.galeria_id === 'g3').sort((x, y) => x.ordem - y.ordem);
+    const importarTudo = async () => { let r; for (let i = 0; i < 20; i++) { r = await rodar('drive_importar'); if (!r.faltam) return r; } throw new Error('não terminou'); };
+    const noTratamento = () => [...c.m.itens.values()].filter((x) => !x.pasta && x.pais.includes(por('Tratamento').id)).map((x) => x.nome).sort();
+    return { ...c, idEntrega, escolha, por, pedidos, gravadas, rodar, daGaleria, importarTudo, noTratamento, galeria: c.banco.tabelas.galerias.at(-1) };
+  };
+  const NOMES = [1, 2, 3, 4, 5, 6, 10].map((n) => 'ENSAIO 25 12 2026-' + n + '.jpg');
+
+  await caso('puxar da Escolha: a galeria nasce em ordem, aos poucos, com cópias leves e a pasta achada pelo nome', async () => {
+    const c = ensaio(NOMES);
+    const um = await c.rodar('drive_importar');
+    assert.deepEqual([um.importadas, um.faltam, um.naEscolha, um.pasta_id], [3, 4, 7, c.idEntrega]);
+    assert.equal(c.galeria.capa_foto_id, c.daGaleria()[0].id);
+    await c.importarTudo();
+    assert.deepEqual(c.daGaleria().map((f) => f.arquivo), NOMES);
+    assert.deepEqual(c.daGaleria().map((f) => f.ordem), [0, 1, 2, 3, 4, 5, 6]);
+    assert.deepEqual([c.daGaleria()[0].largura, c.daGaleria()[0].chave_r2], [1600, 'g/g3/p/' + NOMES[0]]);
+    assert.equal(c.gravadas.length, 14); assert.ok(!c.pedidos.some((u) => !/=s(1600|640)$/.test(u)));
+    const antes = c.pedidos.length;
+    const outra = await c.rodar('drive_importar');
+    assert.deepEqual([outra.importadas, outra.faltam], [0, 0]); assert.equal(c.pedidos.length, antes);
+    assert.ok([...c.m.itens.values()].every((x) => x.acesso === 'PRIVATE'));
+  });
+
+  await caso('puxar da Escolha: foto que já está na galeria não repete; foto nova entra no fim', async () => {
+    const c = ensaio(NOMES.slice(0, 3));
+    c.banco.tabelas.fotos.push({ id: 'manual', galeria_id: 'g3', arquivo: NOMES[1].toUpperCase(), chave_r2: 'x', ordem: 0 });
+    await c.importarTudo(); assert.equal(c.daGaleria().length, 3);
+    c.m.novo(ID('tarde'), 'tarde.jpg', [c.escolha.id], { pasta: false });
+    assert.equal((await c.rodar('drive_importar')).importadas, 1);
+    assert.equal(c.daGaleria().at(-1).arquivo, 'tarde.jpg');
+  });
+
+  await caso('puxar da Escolha: imagem inválida não entra; escolha fechada ou prévias já apagadas recusam', async () => {
+    const c = ensaio(NOMES.slice(0, 2)); const bom = c.m.ctx.UrlFetchApp.fetch;
+    c.m.ctx.UrlFetchApp.fetch = () => ({ getResponseCode: () => 200, getContent: () => [1, 2] });
+    await recusa(c.rodar('drive_importar'), 502, /imagem válida/); assert.equal(c.daGaleria().length, 0);
+    c.m.ctx.UrlFetchApp.fetch = bom;
+    for (const status of ['selecao_finalizada', 'entregue', 'arquivada']) { c.galeria.status = status; await recusa(c.rodar('drive_importar'), 409, /fechada/); }
+    c.galeria.status = 'enviada';
+    c.banco.tabelas.fotos.push({ id: 'velha', galeria_id: 'g3', arquivo: 'v.jpg', chave_r2: '', ordem: 0 });
+    await recusa(c.rodar('drive_importar'), 409, /guarda/); assert.equal(c.gravadas.length, 0);
+  });
+
+  await caso('pasta com outro nome, ou cliente que voltou com "(2)": o sistema pergunta em vez de adivinhar', async () => {
+    const c = ensaio(NOMES.slice(0, 1)); c.galeria.cliente_nome = 'Maria Silv';
+    const r = await c.rodar('drive_importar');
+    assert.ok(r.escolher.some((p) => p.id === c.idEntrega)); assert.equal(c.gravadas.length, 0);
+    assert.equal((await c.rodar('drive_importar', { pasta_id: c.idEntrega })).importadas, 1);
+    const p = (n, id = n) => ({ id, nome: n });
+    assert.equal(escolhaDrive.pastaDaGaleria('  maria  SILVA ', [p('Mária Silva'), p('Joana')]).id, 'Mária Silva');
+    assert.equal(escolhaDrive.pastaDaGaleria('Maria', [p('Maria'), p('Maria (2)')]), null);
+    assert.equal(escolhaDrive.pastaDaGaleria('Maria', [p('Mariana')]), null);
+  });
+
+  await caso('separar: só as marcadas desta galeria vão para o Tratamento; repetir não duplica; sem marcadas, avisa', async () => {
+    const c = ensaio(NOMES); await c.importarTudo(); c.galeria.status = 'selecao_finalizada';
+    await recusa(c.rodar('drive_separar'), 409, /marcadas/);
+    const fotos = c.daGaleria();
+    c.banco.tabelas.selecoes.push({ galeria_id: 'g3', foto_id: fotos[1].id }, { galeria_id: 'g3', foto_id: fotos[6].id }, { galeria_id: 'g2', foto_id: fotos[0].id });
+    const r = await c.rodar('drive_separar');
+    assert.deepEqual([r.escolhidas, r.separacao.copiadas, r.separacao.naoAchadas], [2, 2, []]);
+    assert.deepEqual(c.noTratamento(), [NOMES[6], NOMES[1]].sort());
+    assert.deepEqual((await c.rodar('drive_separar')).separacao.copiadas, 0);
+    assert.equal(c.noTratamento().length, 2);
   });
 
   console.log(`\n${total} testes passaram.`);

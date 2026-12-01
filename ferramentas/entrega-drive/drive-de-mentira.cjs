@@ -22,6 +22,11 @@ function mundo() {
       getFolders: () => iterar([...itens.values()].filter((x) => x.pasta && x.pais.includes(id))),
       getFoldersByName: (n) => iterar([...itens.values()].filter((x) => x.pasta && x.pais.includes(id) && x.nome === n)),
       createFolder: (n) => novo('novo-' + (++criadas), n, [id]),
+      makeCopy: (n, destino) => {
+        assert.ok(!pasta, 'só arquivo é copiado');
+        const c = novo('copia-' + (++criadas), n, [destino.getId()], { pasta: false });
+        c.origem = id; return c;
+      },
       setSharing: (a) => { if (a === 'PRIVATE') throw new Error('Acesso negado: DriveApp.'); o.acesso = a; },
     };
     itens.set(id, o); return o;
@@ -30,6 +35,7 @@ function mundo() {
     DriveApp: {
       Access: { PRIVATE: 'PRIVATE', ANYONE_WITH_LINK: 'LINK' }, Permission: { VIEW: 'VIEW', NONE: 'NONE' },
       getFolderById: (id) => { const o = itens.get(id); if (!o || !o.pasta) throw new Error('não existe'); return o; },
+      getFileById: (id) => { const o = itens.get(id); if (!o || o.pasta) throw new Error('não existe'); return o; },
     },
     Drive: {
       Files: {
@@ -40,16 +46,21 @@ function mundo() {
           assert.equal(o.acesso, 'PRIVATE', 'não vai para a lixeira ainda aberta por link');
           o.lixo = true; apagados.push(id);
         },
+        get: (id) => {
+          const o = itens.get(id); if (!o) throw new Error('não existe');
+          return { name: o.nome, parents: [...o.pais], trashed: !!o.lixo, thumbnailLink: o.pasta ? undefined : `https://miniatura.invalid/${id}=s220` };
+        },
         // Como o Drive: devolve os filhos em lotes, já com as permissões (a menos que o item seja "semLista").
         list: (o) => {
           chamadas.lotes++;
           const pai = o.q.match(/^'([^']+)' in parents/)[1];
-          const filhos = [...itens.values()].filter((x) => x.pais.includes(pai));
+          const filhos = [...itens.values()].filter((x) => x.pais.includes(pai) && !x.lixo);
           const i = Number(o.pageToken || 0), n = o.pageSize || 100;
           return {
             nextPageToken: i + n < filhos.length ? String(i + n) : undefined,
             files: filhos.slice(i, i + n).map((x) => ({
               id: x.id, name: x.nome, mimeType: x.pasta ? 'application/vnd.google-apps.folder' : 'image/jpeg',
+              size: x.pasta ? undefined : String(x.getSize()),
               permissions: x.semLista ? undefined : permissoes(x),
             })),
           };

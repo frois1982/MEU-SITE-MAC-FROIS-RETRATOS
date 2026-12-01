@@ -12,6 +12,7 @@ import { atualizarGaleriasDoCliente } from '../servidor/propagar.js';
 import { randomBytes } from 'node:crypto';
 import { acaoEntrega, aoApagarGaleria, listarEntregas, Recusa } from '../servidor/entregas-painel.js';
 import { fotoApagada, MINI_APAGADA, criarPastaDoCliente } from '../servidor/entregas.js';
+import { acaoDrive } from '../servidor/escolha-drive.js';
 
 export const config = { runtime: 'nodejs' };
 
@@ -190,9 +191,11 @@ export default async function handler(req: any, res: any) {
   const servicos = { banco, linkEnvio, linkLeitura, apagarArquivos };
 
   // ——— Entrega das fotos tratadas (originais no Google Drive) ———
-  if (acao.startsWith('entrega_')) {
+  // "drive_...": galeria montada a partir da "Escolha" e escolhidas separadas no "Tratamento".
+  if (acao.startsWith('entrega_') || acao.startsWith('drive_')) {
     if (!['entrega_ver', 'entrega_pastas'].includes(acao) && req.method !== 'POST') return erro(res, 405, 'Use POST.');
-    try { return res.status(200).json(await acaoEntrega(acao, id, corpo, servicos)); }
+    const executar = acao.startsWith('drive_') ? acaoDrive : acaoEntrega;
+    try { return res.status(200).json(await executar(acao, id, corpo, servicos)); }
     catch (e: any) {
       if (!(e instanceof Recusa)) console.error('[entrega]', e.message);
       return erro(res, e instanceof Recusa ? e.status : 500, e.message);

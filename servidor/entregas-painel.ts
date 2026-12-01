@@ -1,6 +1,6 @@
 // Ações da Entrega no painel (/api/estudio). Só chegam aqui com a sessão do Mac já conferida.
 import {
-  chaveEntrega, chavesDaEntrega, driveConfigurado, guardaVencida, idDrive, impedimento, juntarArquivos, pedirDrive, semTabela,
+  chaveEntrega, chavesDaEntrega, driveConfigurado, guardaVencida, idDrive, impedimento, juntarArquivos, pedirDrive, semTabela, medidasJpeg,
   type ArquivoEntrega, type LinhaEntrega,
 } from './entregas.js';
 import { chaveFoto } from './base.js';
@@ -15,6 +15,8 @@ export type Servicos = {
   apagarArquivos: (chaves: string[]) => Promise<void>;
   drive?: typeof pedirDrive;
   configurado?: () => boolean;
+  /** Grava um arquivo no armazenamento a partir do servidor (nos testes, é simulado). */
+  gravarCopia?: (chave: string, dados: Uint8Array) => Promise<void>;
 };
 
 const FIM_DA_GUARDA = 'O prazo de guarda desta entrega acabou: as cópias são apagadas e não dá para reabrir.';
@@ -22,6 +24,12 @@ const FIM_DA_GUARDA = 'O prazo de guarda desta entrega acabou: as cópias são a
 export class Recusa extends Error {
   constructor(public status: number, mensagem: string) { super(mensagem); }
 }
+
+/** Como o servidor grava uma cópia no armazenamento. */
+export const gravadorDeCopias = (s: Servicos) => s.gravarCopia ?? (async (chave: string, dados: Uint8Array) => {
+  const r = await fetch(await s.linkEnvio(chave, 'image/jpeg'), { method: 'PUT', body: dados as any, headers: { 'content-type': 'image/jpeg' } });
+  if (!r.ok) throw new Recusa(502, `Não consegui guardar uma cópia (${r.status}).`);
+});
 
 const ler = async (banco: any, galeriaId: string): Promise<LinhaEntrega | null> => {
   const { data, error } = await banco.from('entregas').select('*').eq('galeria_id', galeriaId).maybeSingle();
@@ -100,6 +108,41 @@ export const acaoEntrega = async (acao: string, galeriaId: string, corpo: any, s
   if (!linha) throw new Recusa(409, 'Escolha primeiro a pasta do Drive.');
   if (['entrega_assinar', 'entrega_previas', 'entrega_liberar'].includes(acao) && guardaVencida(linha)) throw new Recusa(409, FIM_DA_GUARDA);
   const fotosPorId = new Map(linha.arquivos.filter((a) => a.tipo === 'foto').map((a) => [a.id, a]));
+
+  // "Buscar as fotos no Drive": as cópias de exibição vêm do próprio Drive, sem o Mac enviar nada.
+  if (acao === 'entrega_copias') {
+    if (linha.status === 'liberada') throw new Recusa(409, 'Encerre a entrega atual antes de mexer na pasta.');
+    if (guardaVencida(linha)) throw new Recusa(409, FIM_DA_GUARDA);
+    const falta = [...fotosPorId.values()].filter((a) => !a.previa).slice(0, 3);
+    if (falta.length) {
+      const copias = await chamar<{ id: string; grande: string; mini: string }[]>('miniaturas', { pasta: linha.pasta_id, ids: falta.map((a) => a.id) });
+      const gravarCopia = gravadorDeCopias(s);
+      for (const c of copias) {
+        const foto = fotosPorId.get(c.id);
+        if (!foto) continue;
+        const grande = Buffer.from(c.grande, 'base64'), mini = Buffer.from(c.mini, 'base64');
+        const medidas = medidasJpeg(grande);
+        if (!medidas || !medidasJpeg(mini)) throw new Recusa(502, `O Drive não devolveu uma imagem válida para ${foto.nome}.`);
+        await gravarCopia(chaveEntrega(galeriaId, 'p', c.id), grande);
+        await gravarCopia(chaveEntrega(galeriaId, 'm', c.id), mini);
+        Object.assign(foto, { previa: true, ...medidas });
+      }
+      await gravar(s.banco.from('entregas').update({ arquivos: linha.arquivos }).eq('galeria_id', galeriaId));
+    }
+    return { entrega: await resumo(s, linha), faltam: [...fotosPorId.values()].filter((a) => !a.previa).length };
+  }
+
+  // Um passo do ZIP. Quando fica pronto, a pasta é relida para ele entrar na entrega.
+  if (acao === 'entrega_zip') {
+    if (linha.status === 'liberada') throw new Recusa(409, 'Encerre a entrega atual antes de mexer na pasta.');
+    if (guardaVencida(linha)) throw new Recusa(409, FIM_DA_GUARDA);
+    const z = await chamar<{ pronto: boolean; enviado: number; total: number }>('zip', { pasta: linha.pasta_id });
+    if (!z.pronto) return { zip: z };
+    const d = await chamar<{ arquivos: ArquivoEntrega[] }>('conferir', { pasta: linha.pasta_id });
+    const arquivos = juntarArquivos(d.arquivos, linha.arquivos);
+    await gravar(s.banco.from('entregas').update({ arquivos }).eq('galeria_id', galeriaId));
+    return { zip: z, entrega: await resumo(s, { ...linha, arquivos }) };
+  }
 
   if (acao === 'entrega_assinar') {
     const ids: unknown[] = Array.isArray(corpo.ids) ? corpo.ids : [];

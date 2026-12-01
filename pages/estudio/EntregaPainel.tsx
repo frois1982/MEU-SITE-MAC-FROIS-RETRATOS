@@ -34,6 +34,7 @@ export const EntregaPainel: React.FC<{
   const [pasta, setPasta] = useState('');
   const [dias, setDias] = useState(15);
   const [indo, setIndo] = useState('');
+  const [andamento, setAndamento] = useState('');
   const [msg, setMsg] = useState('');
   const [envio, setEnvio] = useState<{ feitas: number; total: number } | null>(null);
   const [copiado, setCopiado] = useState(false);
@@ -63,9 +64,44 @@ export const EntregaPainel: React.FC<{
     setPasta(r.escolhida);
     setMsg('Pasta criada no seu Drive. Coloque as fotos tratadas (e o ZIP) dentro da subpasta “Entrega” e toque em “Usar esta pasta”.');
   });
-  const ligarPasta = (pastaId: string) => fazer('pasta', async () => {
-    atualizar((await api('entrega_pasta', { id, pasta_id: pastaId })).entrega);
+  // Um toque: lê a Entrega no Drive, prepara as cópias de exibição e monta o ZIP. Se parar no meio, tocar de novo continua.
+  const preparar = async (pastaId: string) => {
+    let { entrega } = await api('entrega_pasta', { id, pasta_id: pastaId });
     setPastas(null);
+    atualizar(entrega);
+    const total = entrega.arquivos.filter((a: Arquivo) => a.tipo === 'foto').length;
+    if (!total) throw new Error('Não achei fotos .jpg na pasta “Entrega” deste cliente. Espere o Drive terminar de enviar e toque de novo.');
+    let faltam = entrega.arquivos.filter((a: Arquivo) => a.tipo === 'foto' && !a.previa).length;
+    while (faltam > 0) {
+      setAndamento(`Preparando as fotos: ${total - faltam} de ${total}`);
+      const r = await api('entrega_copias', { id });
+      atualizar(r.entrega);
+      if (r.faltam >= faltam) throw new Error('As cópias não avançaram. Toque de novo em instantes.');
+      faltam = r.faltam;
+    }
+    let antes = -1, parado = 0;
+    for (;;) {
+      setAndamento(antes < 0 ? `${total} fotos prontas. Montando o ZIP…` : `Montando o ZIP: ${antes}%`);
+      const r = await api('entrega_zip', { id });
+      if (r.zip.pronto) { atualizar(r.entrega); break; }
+      const feito = Math.floor((r.zip.enviado / r.zip.total) * 100);
+      parado = feito > antes ? 0 : parado + 1;
+      if (parado > 5) throw new Error('O ZIP parou de avançar. Toque de novo em instantes para continuar.');
+      if (parado) await new Promise((ok) => setTimeout(ok, 4000));
+      antes = Math.max(antes, feito);
+    }
+    setMsg(`Pronto: ${total} foto${total === 1 ? '' : 's'} e o ZIP. Confira, escolha o prazo e libere para o cliente.`);
+  };
+  const buscarNoDrive = (pastaId?: string) => fazer('buscar', async () => {
+    setAndamento('Procurando as fotos no Drive…');
+    try {
+      if (pastaId) return await preparar(pastaId);
+      const r = await api('entrega_pastas', undefined, `&id=${id}`);
+      const dele = r.pastas.find((p: { nome: string }) => mesmoNome(p.nome));
+      if (dele) return await preparar(dele.id);
+      setPastas(r.pastas);
+      setPasta('');
+    } finally { setAndamento(''); }
   });
 
   // As mesmas fotos que estão na pasta do Drive, escolhidas no computador: só as cópias leves sobem.
@@ -131,7 +167,7 @@ Mac Frois` : '';
         <option value="">Escolha a pasta…</option>
         {pastas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
       </select>
-      <button className={botao} disabled={!pasta || !!indo} onClick={() => ligarPasta(pasta)}>{indo === 'pasta' ? 'Lendo a pasta…' : 'Usar esta pasta'}</button>
+      <button className={botao} disabled={!pasta || !!indo} onClick={() => buscarNoDrive(pasta)}>Buscar as fotos desta pasta</button>
       <button className={botaoLinha} onClick={() => setPastas(null)}>Cancelar</button>
       {!pastas.some((p) => mesmoNome(p.nome)) && (
         <div className="w-full flex flex-wrap items-center gap-3">
@@ -153,9 +189,13 @@ Mac Frois` : '';
       {dados?.configurado && !dados.faltaBanco && !e && (
         <>
           <p className="mt-3 text-xs text-zinc-400 leading-relaxed max-w-xl">
-            Coloque as fotos tratadas (e o ZIP com todas) na pasta do cliente, em “Mac Frois - Entregas”, dentro da subpasta “Entrega”. Só o que estiver nela vai para o cliente; subpastas viram “salas” na exposição.
+            Coloque as fotos tratadas, soltas, na subpasta “Entrega” da pasta do cliente em “Mac Frois - Entregas” e espere o Drive terminar de enviar. Depois é só tocar no botão: o sistema conta as fotos, prepara a exposição e monta o ZIP. Só o que estiver na “Entrega” vai para o cliente.
           </p>
-          {!pastas && <button className={`${botao} mt-4`} disabled={!!indo} onClick={verPastas}><FolderOpen size={14} /> {indo === 'pastas' ? 'Procurando…' : 'Escolher a pasta do Drive'}</button>}
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button className={botao} disabled={!!indo} onClick={() => buscarNoDrive()}><FolderOpen size={14} /> Fotos no Drive: buscar e preparar</button>
+            {!pastas && <button className={botaoLinha} disabled={!!indo} onClick={verPastas}>{indo === 'pastas' ? 'Procurando…' : 'Escolher outra pasta'}</button>}
+          </div>
+          {andamento && <p className="mt-3 text-sm text-white inline-flex items-center gap-2" role="status"><Loader2 size={14} className="animate-spin text-[#d4a54a]" /> {andamento}</p>}
           {escolher}
         </>
       )}
@@ -167,7 +207,7 @@ Mac Frois` : '';
             {fotos.length} foto{fotos.length === 1 ? '' : 's'}{salas > 0 && ` · ${salas} sala${salas > 1 ? 's' : ''}`}
             {zips.length ? ` · ZIP: ${zips.map((z) => `${z.nome} (${tamanho(z.tamanho)})`).join(', ')}` : ''}
           </p>
-          {!zips.length && <p className="text-xs text-amber-300 mt-1">Sem ZIP na pasta: o botão “Baixar todas” não vai aparecer para o cliente.</p>}
+          {!zips.length && <p className="text-xs text-amber-300 mt-1">Ainda sem ZIP: sem ele o botão “Baixar todas” não aparece para o cliente.</p>}
           {e.amostras.length > 0 && (
             <div className="mt-4 flex gap-2 overflow-x-auto">{e.amostras.map((a, i) => <img key={i} src={a} alt="" loading="lazy" className="h-20 w-auto bg-zinc-900" />)}</div>
           )}
@@ -197,11 +237,14 @@ Mac Frois` : '';
           {e.status !== 'liberada' && !e.guardaVencida && (
             <div className="mt-5 border-t border-zinc-900 pt-4">
               {e.status === 'encerrada' && <p className="text-xs text-zinc-400 mb-4">Entrega encerrada: o cliente não consegue mais baixar. Para abrir de novo, releia a pasta e libere.</p>}
-              {prontas < fotos.length && (
+              <button className={`${botao} mb-4`} disabled={!!indo} onClick={() => buscarNoDrive(e.pasta_id)}><RefreshCw size={14} /> Fotos no Drive: buscar e preparar</button>
+              {andamento && <p className="mb-4 text-sm text-white flex items-center gap-2" role="status"><Loader2 size={14} className="animate-spin text-[#d4a54a]" /> {andamento}</p>}
+              <p className="text-xs text-zinc-500 mb-4">Mudou as fotos no Drive? Toque de novo: o ZIP é refeito.</p>
+              {prontas < fotos.length && !andamento && (
                 <div className="border border-dashed border-zinc-700 p-6 text-center hover:border-[#d4a54a]"
                   onDragOver={(ev) => ev.preventDefault()} onDrop={(ev) => { ev.preventDefault(); if (!indo) enviar(ev.dataTransfer.files); }}>
                   <Upload className="mx-auto text-[#d4a54a]" />
-                  <p className="text-sm text-white mt-3">Arraste aqui as mesmas fotos da pasta (pelo computador, pode ser direto do Google Drive)</p>
+                  <p className="text-sm text-white mt-3">Se o botão acima não conseguir, arraste aqui as mesmas fotos da pasta</p>
                   <p className="text-xs text-zinc-500 mt-1">Só sobem cópias leves, para o cliente ver na tela. O download é do original no Drive.</p>
                   <button className={`${botaoLinha} mt-3`} disabled={!!indo} onClick={() => entrada.current?.click()}>Escolher fotos</button>
                   <input ref={entrada} type="file" accept="image/jpeg" multiple hidden onChange={(ev) => { if (ev.target.files) enviar([...ev.target.files]); ev.target.value = ''; }} />
@@ -223,7 +266,6 @@ Mac Frois` : '';
               {e.impedimento && <p className="text-xs text-amber-300 mt-2">{e.impedimento}</p>}
               {(status === 'rascunho' || status === 'arquivada') && <p className="text-xs text-amber-300 mt-2">O cliente ainda não consegue abrir esta galeria.</p>}
               <div className="mt-4 flex flex-wrap gap-3">
-                <button className={botaoLinha} disabled={!!indo} onClick={() => ligarPasta(e.pasta_id)}><RefreshCw size={13} /> {indo === 'pasta' ? 'Lendo…' : 'Reler a pasta'}</button>
                 <button className={botaoLinha} disabled={!!indo} onClick={verPastas}>Trocar de pasta</button>
               </div>
               {escolher}

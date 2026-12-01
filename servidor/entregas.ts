@@ -28,7 +28,7 @@ const enderecoValido = (u: string) => /^https:\/\/script\.google\.com\/macros\/s
 export const driveConfigurado = () => enderecoValido(process.env.ENTREGAS_URL || '') && (process.env.ENTREGAS_CHAVE || '').length >= 32;
 
 /** Faz um pedido ao programa do Drive. A senha vai no corpo (nunca no endereço) e só para o script.google.com. */
-export const pedirDrive = async <T = any>(acao: 'pastas' | 'criar_pasta' | 'conferir' | 'liberar' | 'encerrar', dados: Record<string, unknown> = {}, buscar: typeof fetch = fetch): Promise<T> => {
+export const pedirDrive = async <T = any>(acao: 'pastas' | 'criar_pasta' | 'escolha_listar' | 'escolha_miniaturas' | 'separar' | 'conferir' | 'miniaturas' | 'zip' | 'liberar' | 'encerrar', dados: Record<string, unknown> = {}, buscar: typeof fetch = fetch): Promise<T> => {
   if (!driveConfigurado()) throw new Error('A ligação com o Google Drive ainda não está configurada.');
   let j: any;
   try {
@@ -54,6 +54,20 @@ export const criarPastaDoCliente = async (nome: string, drive: typeof pedirDrive
   if (!configurado()) return;
   try { await drive('criar_pasta', { nome }); }
   catch (e: any) { console.error('[drive] pasta do cliente', e.message); }
+};
+
+/** Largura e altura de um JPEG, lidas do cabeçalho. null = não é um JPEG que dê para ler. */
+export const medidasJpeg = (b: Uint8Array) => {
+  if (b[0] !== 0xff || b[1] !== 0xd8) return null;
+  for (let i = 2; i + 8 < b.length;) {
+    if (b[i] !== 0xff) return null;
+    const marca = b[i + 1];
+    if (marca >= 0xc0 && marca <= 0xcf && marca !== 0xc4 && marca !== 0xc8 && marca !== 0xcc) {
+      return { altura: (b[i + 5] << 8) | b[i + 6], largura: (b[i + 7] << 8) | b[i + 8] };
+    }
+    i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+  }
+  return null;
 };
 
 /** Nomes de foto repetidos na mesma entrega impedem casar cada cópia com o original. */
