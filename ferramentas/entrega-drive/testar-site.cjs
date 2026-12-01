@@ -380,5 +380,16 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     assert.equal(c.noTratamento().length, 2);
   });
 
+  await caso('guardar cópia: falha passageira é tentada de novo; recusa de verdade e falha que não passa avisam', async () => {
+    const com = (respostas) => {
+      let vezes = 0;
+      const buscar = async () => { const r = respostas[Math.min(vezes++, respostas.length - 1)]; if (r === 'rede') throw new Error('sem rede'); return { ok: r === 200, status: r }; };
+      return { gravar: painel.gravadorDeCopias({ linkEnvio: async () => 'envio' }, buscar, 0), vezes: () => vezes };
+    };
+    const passa = com([500, 'rede', 200]); await passa.gravar('k', new Uint8Array(1)); assert.equal(passa.vezes(), 3);
+    const recusada = com([403]); await recusa(recusada.gravar('k', new Uint8Array(1)), 502, /403/); assert.equal(recusada.vezes(), 1);
+    const nunca = com([503]); await recusa(nunca.gravar('k', new Uint8Array(1)), 502, /503/); assert.equal(nunca.vezes(), 4);
+  });
+
   console.log(`\n${total} testes passaram.`);
 })().catch((e) => { console.error(e); process.exit(1); });

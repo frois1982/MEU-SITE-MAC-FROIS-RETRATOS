@@ -38,7 +38,8 @@ export const pedirDrive = async <T = any>(acao: 'pastas' | 'criar_pasta' | 'esco
       headers: { 'content-type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ ...dados, acao, chave: process.env.ENTREGAS_CHAVE }),
       redirect: 'follow',
-      signal: AbortSignal.timeout(55_000),
+      // Um passo do ZIP com fotos grandes chegou a passar de 55 s no Drive real.
+      signal: AbortSignal.timeout(acao === 'zip' ? 150_000 : 55_000),
     });
     j = JSON.parse(await r.text());
   } catch (e: any) {

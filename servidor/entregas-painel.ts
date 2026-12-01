@@ -25,10 +25,20 @@ export class Recusa extends Error {
   constructor(public status: number, mensagem: string) { super(mensagem); }
 }
 
-/** Como o servidor grava uma cópia no armazenamento. */
-export const gravadorDeCopias = (s: Servicos) => s.gravarCopia ?? (async (chave: string, dados: Uint8Array) => {
-  const r = await fetch(await s.linkEnvio(chave, 'image/jpeg'), { method: 'PUT', body: dados as any, headers: { 'content-type': 'image/jpeg' } });
-  if (!r.ok) throw new Recusa(502, `Não consegui guardar uma cópia (${r.status}).`);
+/** Como o servidor grava uma cópia no armazenamento. Falha passageira (visto no teste real: erro 500) é tentada de novo. */
+export const gravadorDeCopias = (s: Servicos, buscar: typeof fetch = fetch, pausa = 800) => s.gravarCopia ?? (async (chave: string, dados: Uint8Array) => {
+  for (let vez = 1; ; vez++) {
+    let status = 0;
+    try {
+      const r = await buscar(await s.linkEnvio(chave, 'image/jpeg'), { method: 'PUT', body: dados as any, headers: { 'content-type': 'image/jpeg' } });
+      if (r.ok) return;
+      status = r.status;
+    } catch (e: any) { console.error('[copia]', e.message); }
+    // Recusa de verdade (endereço, permissão) não muda tentando de novo.
+    const passageira = !status || status >= 500 || status === 429;
+    if (!passageira || vez >= 4) throw new Recusa(502, `Não consegui guardar uma cópia (${status || 'sem resposta'}). Toque de novo para continuar.`);
+    await new Promise((ok) => setTimeout(ok, pausa * vez));
+  }
 });
 
 const ler = async (banco: any, galeriaId: string): Promise<LinhaEntrega | null> => {
