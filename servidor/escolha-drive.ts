@@ -1,11 +1,13 @@
 // "Escolha" e "Tratamento" no Drive, pelo painel (/api/estudio, ?acao=drive_...). Só chega aqui com a sessão do Mac.
 //   drive_importar: monta a galeria de seleção a partir das fotos da "Escolha", algumas por pedido.
 //   drive_separar: copia os originais escolhidos para o "Tratamento".
+//   drive_tratamento / drive_mover: contam e passam as fotos tratadas do "Tratamento" para a "Entrega".
 import { driveConfigurado, idDrive, medidasJpeg, pedirDrive, semTabela } from './entregas.js';
 import { gravadorDeCopias, Recusa, type Servicos } from './entregas-painel.js';
 import { chaveFoto } from './base.js';
 
-const FOTOS_POR_PASSO = 3;
+const FOTOS_POR_PASSO = 6;
+const ACOES = ['drive_importar', 'drive_separar', 'drive_tratamento', 'drive_mover'];
 const MAX_DA_GALERIA = 1000; // o banco devolve no máximo 1000 linhas por consulta
 
 /** Nome que a galeria aceita (o mesmo critério do envio manual, só com .jpg). */
@@ -30,7 +32,7 @@ const exigir = (r: { error?: { message: string } | null }) => {
 };
 
 export const acaoDrive = async (acao: string, galeriaId: string, corpo: any, s: Servicos) => {
-  if (acao !== 'drive_importar' && acao !== 'drive_separar') throw new Recusa(400, 'Ação desconhecida.');
+  if (!ACOES.includes(acao)) throw new Recusa(400, 'Ação desconhecida.');
   const drive = s.drive ?? pedirDrive;
   if (!(s.configurado ?? driveConfigurado)()) throw new Recusa(503, 'A ligação com o Google Drive ainda não está configurada.');
   const chamar = async <T>(nome: Parameters<typeof pedirDrive>[0], dados?: Record<string, unknown>): Promise<T> => {
@@ -56,6 +58,19 @@ export const acaoDrive = async (acao: string, galeriaId: string, corpo: any, s: 
     const achada = pastaDaGaleria(g.cliente_nome, pastas);
     if (!achada) return { escolher: pastas };
     pastaId = achada.id;
+  }
+
+  if (acao === 'drive_tratamento' || acao === 'drive_mover') {
+    // Com o download no ar, qualquer foto que entre na "Entrega" apareceria para o cliente na hora.
+    const entrega = await s.banco.from('entregas').select('status').eq('galeria_id', galeriaId).maybeSingle();
+    if (entrega.error && !semTabela(entrega.error)) throw new Recusa(500, entrega.error.message);
+    if (entrega.data?.status === 'liberada') throw new Recusa(409, 'A entrega está no ar. Encerre antes de mover fotos para ela.');
+    if (acao === 'drive_tratamento') {
+      const r = await chamar<{ nome: string; fotos: number; outros: number; naEntrega: number }>('tratamento_ver', { pasta: pastaId });
+      return { pasta_id: pastaId, tratamento: r };
+    }
+    const r = await chamar<{ movidas: number; jaNaEntrega: string[]; repetidas: string[]; outros: string[]; restam: number }>('mover', { pasta: pastaId });
+    return { pasta_id: pastaId, mudanca: r };
   }
 
   const lerFotos = async () => {
@@ -98,16 +113,21 @@ export const acaoDrive = async (acao: string, galeriaId: string, corpo: any, s: 
 
   const copias = await chamar<{ id: string; grande: string; mini: string }[]>('escolha_miniaturas', { pasta: pastaId, ids: passo.map((f) => f.id) });
   const gravarCopia = gravadorDeCopias(s);
-  const linhas: Record<string, unknown>[] = [];
-  for (const foto of passo) {
+  // Confere todas e envia as cópias juntas; as linhas mantêm a ordem das fotos.
+  const prontas = passo.map((foto) => {
     const c = copias.find((x) => x.id === foto.id);
     const grande = Buffer.from(c?.grande || '', 'base64'), mini = Buffer.from(c?.mini || '', 'base64');
     const medidas = medidasJpeg(grande);
     if (!medidas || !medidasJpeg(mini)) throw new Recusa(502, `O Drive não devolveu uma imagem válida para ${foto.nome}.`);
-    await gravarCopia(chaveFoto(galeriaId, 'p', foto.nome), grande);
-    await gravarCopia(chaveFoto(galeriaId, 'm', foto.nome), mini);
-    linhas.push({ galeria_id: galeriaId, arquivo: foto.nome, chave_r2: chaveFoto(galeriaId, 'p', foto.nome), ...medidas, ordem: atuais.length + linhas.length });
-  }
+    return { foto, grande, mini, medidas };
+  });
+  await Promise.all(prontas.flatMap((p) => [
+    gravarCopia(chaveFoto(galeriaId, 'p', p.foto.nome), p.grande),
+    gravarCopia(chaveFoto(galeriaId, 'm', p.foto.nome), p.mini),
+  ]));
+  const linhas: Record<string, unknown>[] = prontas.map((p, i) => ({
+    galeria_id: galeriaId, arquivo: p.foto.nome, chave_r2: chaveFoto(galeriaId, 'p', p.foto.nome), ...p.medidas, ordem: atuais.length + i,
+  }));
   // A foto só entra na galeria depois de as duas cópias estarem guardadas.
   exigir(await s.banco.from('fotos').upsert(linhas, { onConflict: 'galeria_id,arquivo', ignoreDuplicates: true }));
   if (!g.capa_foto_id) {

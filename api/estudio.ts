@@ -3,7 +3,7 @@ import {
   db, linkLeitura, linkEnvio, apagarArquivos, chaveFoto, criarSessao, lerSessao, cookie,
   hashSenha, iguaisSeguro, erro,
 } from '../servidor/base.js';
-import { enviarEmailGaleria, emailConfigurado, emailEstudio } from '../servidor/email.js';
+import { enviarEmailGaleria, enviarEmailEntrega, emailConfigurado, emailEstudio } from '../servidor/email.js';
 import { registrarEscolha, EscolhaRecusada } from '../servidor/escolha.js';
 import { sincronizarCobranca, descartarCobranca } from '../servidor/pagamentos.js';
 import { asaasConfigurado } from '../servidor/asaas.js';
@@ -195,7 +195,8 @@ export default async function handler(req: any, res: any) {
   if (acao.startsWith('entrega_') || acao.startsWith('drive_')) {
     if (!['entrega_ver', 'entrega_pastas'].includes(acao) && req.method !== 'POST') return erro(res, 405, 'Use POST.');
     const executar = acao.startsWith('drive_') ? acaoDrive : acaoEntrega;
-    try { return res.status(200).json(await executar(acao, id, corpo, servicos)); }
+    const comEmail = { ...servicos, origem: origemSite(req), email: { configurado: emailConfigurado, estudio: emailEstudio, enviar: enviarEmailEntrega } };
+    try { return res.status(200).json(await executar(acao, id, corpo, comEmail)); }
     catch (e: any) {
       if (!(e instanceof Recusa)) console.error('[entrega]', e.message);
       return erro(res, e instanceof Recusa ? e.status : 500, e.message);

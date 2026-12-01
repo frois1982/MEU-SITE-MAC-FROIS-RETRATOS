@@ -24,9 +24,11 @@ function mundo() {
       createFolder: (n) => novo('novo-' + (++criadas), n, [id]),
       makeCopy: (n, destino) => {
         assert.ok(!pasta, 'só arquivo é copiado');
-        const c = novo('copia-' + (++criadas), n, [destino.getId()], { pasta: false });
+        const c = novo('copia-de-um-arquivo-' + (++criadas), n, [destino.getId()], { pasta: false });
         c.origem = id; return c;
       },
+      // Muda de pasta sem virar outro arquivo.
+      moveTo: (destino) => { assert.ok(!pasta, 'só arquivo é movido'); o.pais = [destino.getId()]; return o; },
       setSharing: (a) => { if (a === 'PRIVATE') throw new Error('Acesso negado: DriveApp.'); o.acesso = a; },
     };
     itens.set(id, o); return o;

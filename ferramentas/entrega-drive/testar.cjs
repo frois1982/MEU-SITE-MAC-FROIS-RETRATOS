@@ -340,19 +340,22 @@ caso('escolha: as cópias para a galeria saem com 1600 e 640, só de fotos que e
   c.m.novo('final', 'c.jpg', [c.id], { pasta: false });
   Object.assign(c.m.ctx.Utilities, { base64Encode: (x) => Buffer.from(x).toString('base64') });
   c.m.ctx.ScriptApp.getOAuthToken = () => 'ficha';
-  c.m.ctx.UrlFetchApp = { fetch: (url) => { pedidos.push(url); return { getResponseCode: () => 200, getContent: () => [1] }; } };
+  const juntas = [];
+  const busca = (url) => { pedidos.push(url); return { getResponseCode: () => 200, getContent: () => [1] }; };
+  c.m.ctx.UrlFetchApp = { fetch: busca, fetchAll: (l) => { juntas.push(l.length); return l.map((p) => { assert.equal(p.headers.Authorization, 'Bearer ficha'); return busca(p.url); }); } };
   const r = simples(c.m.ctx.miniaturasDaEscolha(c.id, ['e0', 'dentro']));
   assert.deepEqual(r.map((x) => x.nome), ['a.jpg', 'b.jpg']);
   assert.deepEqual(pedidos.map((u) => u.split('=s')[1]), ['1600', '640', '1600', '640']);
+  assert.deepEqual(juntas, [4], 'as cópias de um pedido são buscadas todas juntas');
   assert.throws(() => c.m.ctx.miniaturasDaEscolha(c.id, ['final']), /não está/);
   assert.throws(() => c.m.ctx.miniaturas(c.id, ['e0']), /não está/);
-  assert.throws(() => c.m.ctx.miniaturasDaEscolha(c.id, ['e0', 'e0', 'e0', 'e0', 'e0']), /1 a 4/);
+  assert.throws(() => c.m.ctx.miniaturasDaEscolha(c.id, Array(7).fill('e0')), /1 a 6/);
 });
 
 caso('separar: copia só as escolhidas para o "Tratamento"; a "Escolha" continua completa e nada é compartilhado', () => {
   const c = comEnsaio(['F 1.jpg', 'F 2.jpg', 'F 3.jpg']);
   const r = simples(c.m.ctx.separar(c.id, ['F 1.jpg', 'f 3.JPG']));
-  assert.deepEqual(r, { copiadas: 2, jaEstavam: 0, naoAchadas: [], repetidas: [], restam: 0 });
+  assert.deepEqual(r, { copiadas: 2, jaEstavam: 0, jaNaEntrega: 0, naoAchadas: [], repetidas: [], restam: 0 });
   assert.deepEqual(c.no(c.por('Tratamento')), ['F 1.jpg', 'F 3.jpg']);
   assert.deepEqual(c.no(c.escolha), ['F 1.jpg', 'F 2.jpg', 'F 3.jpg']);
   assert.deepEqual(c.no(c.m.itens.get(c.id)), []);
@@ -408,6 +411,77 @@ caso('site: os pedidos novos exigem a senha', () => {
   assert.deepEqual(c.no(c.por('Tratamento')), []);
   assert.equal(pedir(c.m, { acao: 'escolha_listar', pasta: c.id, chave: SENHA }).dados.fotos.length, 1);
   assert.equal(pedir(c.m, { acao: 'separar', pasta: c.id, nomes: ['a.jpg'], chave: SENHA }).dados.copiadas, 1);
+});
+
+/** Separa e devolve as pastas, já com as fotos no "Tratamento". */
+const tratadas = (nomes) => {
+  const c = comEnsaio(nomes); c.m.ctx.separar(c.id, nomes);
+  const trat = c.por('Tratamento'), entrega = c.m.itens.get(c.id);
+  const arquivo = (pasta, nome) => [...c.m.itens.values()].find((x) => !x.pasta && x.nome === nome && x.pais.includes(pasta.id));
+  return { ...c, trat, entrega, arquivo };
+};
+
+caso('mover: o mesmo arquivo passa do "Tratamento" para a "Entrega"; o Tratamento esvazia e a "Escolha" não muda', () => {
+  const c = tratadas(['a.jpg', 'b.jpg', 'c.jpg']);
+  c.m.novo('sub', 'Prontas', [c.trat.id]); c.arquivo(c.trat, 'c.jpg').pais.splice(0, 1, 'sub');
+  const ids = [...c.m.itens.values()].filter((x) => !x.pasta).map((x) => x.getId()).sort();
+  assert.deepEqual(simples(c.m.ctx.verTratamento(c.id)), { nome: 'Maria', fotos: 3, outros: 0, naEntrega: 0 });
+  const r = simples(c.m.ctx.mover(c.id));
+  assert.deepEqual(r, { movidas: 3, jaNaEntrega: [], repetidas: [], outros: [], restam: 0 });
+  assert.deepEqual(c.no(c.entrega), ['a.jpg', 'b.jpg', 'c.jpg'], 'soltas, sem subpasta');
+  assert.deepEqual(c.no(c.trat), []); assert.deepEqual(c.no(c.m.itens.get('sub')), []);
+  assert.deepEqual(c.no(c.escolha), ['a.jpg', 'b.jpg', 'c.jpg']);
+  assert.deepEqual([...c.m.itens.values()].filter((x) => !x.pasta).map((x) => x.getId()).sort(), ids, 'nada copiado nem apagado');
+  assert.ok([...c.m.itens.values()].every((x) => x.acesso === 'PRIVATE')); assert.deepEqual(c.m.apagados, []);
+  assert.equal(c.m.ctx.mover(c.id).movidas, 0);
+});
+
+caso('mover: o repetido e o que não é .jpg ficam no "Tratamento"; nada é sobrescrito', () => {
+  const c = tratadas(['a.jpg', 'b.jpg', 'c.jpg']);
+  c.m.novo('jaesta', 'A.JPG', [c.id], { pasta: false });
+  c.m.novo('sub', 'Outra', [c.trat.id]); c.m.novo('b2', 'b.jpg', ['sub'], { pasta: false });
+  c.m.novo('psd', 'c.psd', [c.trat.id], { pasta: false });
+  const r = simples(c.m.ctx.mover(c.id));
+  assert.deepEqual(r, { movidas: 1, jaNaEntrega: ['a.jpg'], repetidas: ['b.jpg', 'b.jpg'], outros: ['c.psd'], restam: 0 });
+  assert.deepEqual(c.no(c.entrega), ['A.JPG', 'c.jpg']);
+  assert.deepEqual(c.no(c.trat), ['a.jpg', 'b.jpg', 'c.psd']);
+});
+
+caso('mover para a tempo e completa no pedido seguinte', () => {
+  const c = tratadas(['a.jpg', 'b.jpg', 'c.jpg']); c.m.ctx.TEMPO_DE_SEPARAR_MS = -1;
+  const um = c.m.ctx.mover(c.id); assert.deepEqual([um.movidas, um.restam], [1, 2]);
+  c.m.ctx.mover(c.id); const tres = c.m.ctx.mover(c.id); assert.deepEqual([tres.movidas, tres.restam], [1, 0]);
+  assert.deepEqual(c.no(c.entrega), ['a.jpg', 'b.jpg', 'c.jpg']);
+});
+
+caso('mover é recusado com a entrega no ar, com a "Entrega" compartilhada à mão, ou fora do modelo de três pastas', () => {
+  const c = tratadas(['a.jpg']);
+  c.m.ctx.liberar(c.id, 5, T0);
+  assert.throws(() => c.m.ctx.mover(c.id), /no ar/);
+  c.m.ctx.encerrar(c.id);
+  c.entrega.acesso = 'LINK'; assert.throws(() => c.m.ctx.mover(c.id), /compartilhada/);
+  c.entrega.acesso = 'PRIVATE';
+  c.m.novo('velha', 'Joana', [c.m.raiz]);
+  for (const id of ['velha', c.trat.id, c.escolha.id, c.por('Maria').id, c.m.raiz]) assert.throws(() => c.m.ctx.mover(id), undefined, id);
+  assert.deepEqual(c.no(c.trat), ['a.jpg']);
+  assert.equal(c.m.ctx.mover(c.id).movidas, 1, 'encerrada pode receber de novo');
+});
+
+caso('separar depois de mover não traz o original de volta para o "Tratamento"', () => {
+  const c = tratadas(['a.jpg', 'b.jpg']); c.m.ctx.mover(c.id);
+  const r = simples(c.m.ctx.separar(c.id, ['a.jpg', 'b.jpg']));
+  assert.deepEqual([r.copiadas, r.jaEstavam, r.jaNaEntrega], [0, 0, 2]);
+  assert.deepEqual(c.no(c.trat), []);
+});
+
+caso('site: contar e mover exigem a senha, e a lista de pastas diz quem tem a subpasta "Entrega"', () => {
+  const c = tratadas(['a.jpg']); c.m.props.CHAVE = SENHA; c.m.novo('velha', 'Joana', [c.m.raiz]);
+  for (const acao of ['tratamento_ver', 'mover']) assert.equal(pedir(c.m, { acao, pasta: c.id, chave: 'errada' }).ok, false);
+  assert.deepEqual(c.no(c.trat), ['a.jpg']);
+  assert.equal(pedir(c.m, { acao: 'tratamento_ver', pasta: c.id, chave: SENHA }).dados.fotos, 1);
+  assert.equal(pedir(c.m, { acao: 'mover', pasta: c.id, chave: SENHA }).dados.movidas, 1);
+  const lista = pedir(c.m, { acao: 'pastas', chave: SENHA }).dados;
+  assert.deepEqual(lista.map((p) => [p.nome, p.subpasta]).sort(), [['Joana', false], ['Maria', true]]);
 });
 
 console.log(`\n${total} testes passaram.`);

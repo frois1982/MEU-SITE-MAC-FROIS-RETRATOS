@@ -24,7 +24,9 @@ function montar(fotos) {
     if (sala) pai = ([...m.itens.values()].find((x) => x.pasta && x.nome === sala && x.pais.includes(r.id)) || m.novo('sala-' + sala, sala, [r.id])).id;
     return por(pai, nome, crypto.randomBytes(tamanho));
   });
-  m.ctx.DriveApp.getFileById = (id) => ({ getBlob: () => ({ getBytes: () => comSinal(arquivos.get(id).dados) }) });
+  // O programa NÃO deve ler a foto como lista de bytes inteira: isso era o que deixava o ZIP lento.
+  m.ctx.DriveApp.getFileById = () => { throw new Error('a foto não deve ser lida por DriveApp.getBlob()'); };
+  const lidas = { texto: 0, blobs: 0, listas: 0, maiorLista: 0 };
   Object.assign(m.ctx.Utilities, {
     newBlob: (t) => ({ getBytes: () => comSinal(Buffer.from(t, 'utf8')) }),
     base64Encode: (x) => (Array.isArray(x) ? semSinal(x) : Buffer.from(x)).toString('base64'),
@@ -42,9 +44,21 @@ function montar(fotos) {
   for (const x of m.itens.values()) if (x.pasta) x.getFiles = () => { const l = filhos(x.id); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; };
   const resposta = (codigo, cabecalhos = {}, corpo = []) => ({ getResponseCode: () => codigo, getHeaders: () => cabecalhos, getContent: () => corpo, getContentText: () => '' });
   m.ctx.UrlFetchApp = {
+    fetchAll: (lista) => lista.map((p) => m.ctx.UrlFetchApp.fetch(p.url, p)),
     fetch: (url, o) => {
       assert.equal(o.headers.Authorization, 'Bearer ficha-de-mentira'); assert.equal(o.muteHttpExceptions, true);
       if (url.startsWith('https://miniatura.invalid/')) { pedidos.push(url); return resposta(200, {}, comSinal(Buffer.from(url.split('/').pop()))); }
+      const arq = url.match(/^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/([^?]+)\?alt=media$/);
+      if (arq) {
+        const [, de, ate] = o.headers.Range.match(/^bytes=(\d+)-(\d+)$/).map(Number);
+        const dados = arquivos.get(arq[1]).dados, parte = dados.subarray(de, ate + 1);
+        assert.ok(ate < dados.length && parte.length === ate - de + 1, 'pede só o que existe');
+        return {
+          getResponseCode: () => 206, getHeaders: () => ({ 'Content-Length': String(parte.length) }),
+          getContentText: (cs) => { assert.equal(cs, 'ISO-8859-1'); lidas.texto += parte.length; return parte.toString('latin1'); },
+          getBlob: () => ({ _buf: parte, getBytes: () => { lidas.listas++; lidas.maiorLista = Math.max(lidas.maiorLista, parte.length); return comSinal(parte); } }),
+        };
+      }
       if (url.includes('uploadType=resumable')) {
         const pedido = JSON.parse(o.payload), sessao = 'https://envio.invalid/' + sessoes.size;
         sessoes.set(sessao, { pedido, total: Number(o.headers['X-Upload-Content-Length']), partes: [], tamanho: 0 });
@@ -56,11 +70,12 @@ function montar(fotos) {
       const parcial = () => resposta(308, s.tamanho ? { Range: `bytes=0-${s.tamanho - 1}` } : {});
       if (faixa.startsWith('bytes */')) return s.tamanho === s.total ? resposta(200) : parcial();
       const [, a, b, total] = faixa.match(/^bytes (\d+)-(\d+)\/(\d+)$/).map(Number);
-      assert.equal(total, s.total); assert.equal(a, s.tamanho, 'o pedaço começa onde o Drive parou'); assert.equal(o.payload.length, b - a + 1);
-      if (b + 1 < total) assert.equal(o.payload.length % (256 * 1024), 0, 'pedaço do meio é múltiplo de 256 KB');
-      assert.ok(o.payload.length <= 8 * MB);
+      const bytes = Array.isArray(o.payload) ? semSinal(o.payload) : o.payload._buf; if (!Array.isArray(o.payload)) lidas.blobs++;
+      assert.equal(total, s.total); assert.equal(a, s.tamanho, 'o pedaço começa onde o Drive parou'); assert.equal(bytes.length, b - a + 1);
+      if (b + 1 < total) assert.equal(bytes.length % (256 * 1024), 0, 'pedaço do meio é múltiplo de 256 KB');
+      assert.ok(bytes.length <= 8 * MB); if (Array.isArray(o.payload)) assert.ok(bytes.length <= 256 * 1024 || b + 1 === total, 'lista de bytes só em pedaços pequenos');
       if (falharNo && --falharNo === 0) return resposta(500);
-      s.partes.push(semSinal(o.payload)); s.tamanho = b + 1;
+      s.partes.push(bytes); s.tamanho = b + 1;
       if (s.tamanho < total) return parcial();
       const z = por(s.pedido.parents[0], s.pedido.name, Buffer.concat(s.partes)); z.marcas = s.pedido.appProperties;
       // pastas já preparadas acima usam a mesma listagem
@@ -68,7 +83,7 @@ function montar(fotos) {
     },
   };
   const zips = () => filhos(r.id).filter((x) => x.nome.endsWith('.zip'));
-  return { m, id: r.id, dentro, sessoes, pedidos, zips, por, falhar: (v) => { falharNo = v; } };
+  return { m, id: r.id, dentro, sessoes, pedidos, zips, por, lidas, falhar: (v) => { falharNo = v; } };
 }
 
 const ateFicarPronto = (c) => {
@@ -97,6 +112,21 @@ caso('ZIP em um passo só: abre num programa de verdade e cada foto sai idêntic
   const { passos } = ateFicarPronto(c); assert.equal(passos, 1);
   assert.deepEqual(c.zips().map((z) => z.nome), ['Maria - fotos em alta.zip']);
   conferirZip(c.zips()[0].dados, esperado(c));
+});
+
+caso('ZIP rápido: a foto vai do Drive ao Drive como arquivo, sem lista de bytes; só pontas e cabeçalhos viram lista (até 256 KB)', () => {
+  const c = montar(FOTOS); c.m.ctx.TEMPO_DO_ZIP_MS = 1e9; ateFicarPronto(c);
+  assert.ok(c.lidas.blobs >= 4, 'pedaços enviados como arquivo: ' + c.lidas.blobs);
+  assert.ok(c.lidas.maiorLista <= 256 * 1024, 'maior lista: ' + c.lidas.maiorLista);
+  assert.equal(c.lidas.texto, c.dentro.reduce((s, o) => s + o.dados.length, 0), 'cada foto é lida uma vez para o CRC');
+  conferirZip(c.zips()[0].dados, esperado(c));
+});
+
+caso('fotos que cabem dentro de um pedaço só, fotos vazias e foto exata em múltiplo de 256 KB', () => {
+  for (const tamanhos of [[0, 1, 0], [256 * 1024, 256 * 1024 * 2], [100, 100, 100, 100], [8 * MB, 100], [0]]) {
+    const c = montar(tamanhos.map((t, i) => ['x' + i + '.jpg', t])); c.m.ctx.TEMPO_DO_ZIP_MS = -1;
+    ateFicarPronto(c); conferirZip(c.zips()[0].dados, c.dentro.map((o) => [o.nome, o.dados]));
+  }
 });
 
 caso('ZIP interrompido a cada pedaço e retomado: mesmo resultado, num único envio', () => {
@@ -148,14 +178,14 @@ caso('não monta ZIP com a entrega no ar, nem na pasta do cliente ou na "Escolha
   assert.throws(() => c.m.ctx.montarZip(c.id), /Encerre/); assert.equal(c.sessoes.size, 0);
 });
 
-caso('cópias de exibição: dois tamanhos, no máximo 4 por vez e só de fotos da entrega', () => {
+caso('cópias de exibição: dois tamanhos, no máximo 6 por vez e só de fotos da entrega', () => {
   const c = montar([['a.jpg', 100], ['b.jpg', 100]]);
   const privada = [...c.m.itens.values()].find((x) => x.nome === 'Escolha');
   const bruta = c.por(privada.id, 'bruta.jpg', Buffer.from('x'));
   const r = JSON.parse(JSON.stringify(c.m.ctx.miniaturas(c.id, [c.dentro[0].id])));
   assert.equal(Buffer.from(r[0].grande, 'base64').toString(), `${c.dentro[0].id}=s2048`);
   assert.equal(Buffer.from(r[0].mini, 'base64').toString(), `${c.dentro[0].id}=s640`);
-  for (const ids of [[bruta.id], [], [1, 2, 3, 4, 5]]) assert.throws(() => c.m.ctx.miniaturas(c.id, ids));
+  for (const ids of [[bruta.id], [], Array.from({ length: 7 }, () => c.dentro[0].id)]) assert.throws(() => c.m.ctx.miniaturas(c.id, ids));
   assert.equal(c.pedidos.length, 2);
 });
 

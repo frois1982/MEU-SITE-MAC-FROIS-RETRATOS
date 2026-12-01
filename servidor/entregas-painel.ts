@@ -4,6 +4,7 @@ import {
   type ArquivoEntrega, type LinhaEntrega,
 } from './entregas.js';
 import { chaveFoto } from './base.js';
+import type { enviarEmailEntrega } from './email.js';
 
 export const FALTA_BANCO = 'Falta atualizar o banco: rode o arquivo supabase/005_entregas.sql no Supabase.';
 
@@ -11,7 +12,10 @@ export const FALTA_BANCO = 'Falta atualizar o banco: rode o arquivo supabase/005
 export type Servicos = {
   banco: any;
   linkEnvio: (chave: string, tipo: string) => Promise<string>;
-  linkLeitura: (chave: string) => Promise<string>;
+  linkLeitura: (chave: string, segundos?: number) => Promise<string>;
+  /** E-mail da entrega e o endereço do site (só no envio por e-mail). */
+  email?: { configurado: () => boolean; estudio: () => string; enviar: typeof enviarEmailEntrega };
+  origem?: string;
   apagarArquivos: (chaves: string[]) => Promise<void>;
   drive?: typeof pedirDrive;
   configurado?: () => boolean;
@@ -80,9 +84,35 @@ export const acaoEntrega = async (acao: string, galeriaId: string, corpo: any, s
     }
   }
 
-  const { data: g } = await s.banco.from('galerias').select('id, status, cliente_nome').eq('id', galeriaId).single();
+  const { data: g } = await s.banco.from('galerias')
+    .select('id, status, cliente_nome, cliente_email, titulo, slug, codigo_acesso').eq('id', galeriaId).single();
   if (!g) throw new Recusa(404, 'Galeria não encontrada.');
   const linha = await ler(s.banco, galeriaId);
+
+  // O e-mail das fotos prontas: para o cliente, uma cópia para o Mac, ou os dois. Só com o download aberto.
+  if (acao === 'entrega_email') {
+    if (!linha || linha.status !== 'liberada' || !linha.expira_em || Date.parse(linha.expira_em) <= Date.now()) {
+      throw new Recusa(409, 'Libere o download antes de enviar o e-mail.');
+    }
+    if (g.status === 'arquivada') throw new Recusa(409, 'A galeria está arquivada: o cliente não consegue abrir.');
+    const querCliente = corpo.para_cliente === true, querCopia = corpo.para_mim === true;
+    if (!querCliente && !querCopia) throw new Recusa(400, 'Marque quem recebe o e-mail.');
+    const email = s.email;
+    if (!email?.configurado()) throw new Recusa(503, 'O envio de e-mail não está configurado neste servidor.');
+    const link = `${s.origem}/galeria/${g.slug}${g.codigo_acesso ? `?acesso=${g.codigo_acesso}` : ''}`;
+    const amostra = linha.arquivos.find((a) => a.tipo === 'foto' && a.previa);
+    const capa = amostra ? await s.linkLeitura(chaveEntrega(galeriaId, 'm', amostra.id), 7 * 24 * 3600) : null;
+    const mandar = async (para: string, copia: boolean) => {
+      try {
+        await email.enviar({ para, copia, nome: g.cliente_nome, titulo: g.titulo, link, codigo: g.codigo_acesso, ate: linha.expira_em!, capa });
+        return 'enviado';
+      } catch (e: any) { return `falhou: ${e.message}`; }
+    };
+    return {
+      email: !querCliente ? 'nao_pedido' : !g.cliente_email ? 'sem_email' : await mandar(g.cliente_email, false),
+      copia: querCopia ? await mandar(email.estudio(), true) : 'nao_pedido',
+    };
+  }
   if (!configurado) throw new Recusa(503, 'A ligação com o Google Drive ainda não está configurada.');
 
   if (acao === 'entrega_pastas') return { pastas: await chamar('pastas') };
@@ -123,20 +153,19 @@ export const acaoEntrega = async (acao: string, galeriaId: string, corpo: any, s
   if (acao === 'entrega_copias') {
     if (linha.status === 'liberada') throw new Recusa(409, 'Encerre a entrega atual antes de mexer na pasta.');
     if (guardaVencida(linha)) throw new Recusa(409, FIM_DA_GUARDA);
-    const falta = [...fotosPorId.values()].filter((a) => !a.previa).slice(0, 3);
+    const falta = [...fotosPorId.values()].filter((a) => !a.previa).slice(0, 6);
     if (falta.length) {
       const copias = await chamar<{ id: string; grande: string; mini: string }[]>('miniaturas', { pasta: linha.pasta_id, ids: falta.map((a) => a.id) });
       const gravarCopia = gravadorDeCopias(s);
-      for (const c of copias) {
+      await Promise.all(copias.map(async (c) => {
         const foto = fotosPorId.get(c.id);
-        if (!foto) continue;
+        if (!foto) return;
         const grande = Buffer.from(c.grande, 'base64'), mini = Buffer.from(c.mini, 'base64');
         const medidas = medidasJpeg(grande);
         if (!medidas || !medidasJpeg(mini)) throw new Recusa(502, `O Drive não devolveu uma imagem válida para ${foto.nome}.`);
-        await gravarCopia(chaveEntrega(galeriaId, 'p', c.id), grande);
-        await gravarCopia(chaveEntrega(galeriaId, 'm', c.id), mini);
+        await Promise.all([gravarCopia(chaveEntrega(galeriaId, 'p', c.id), grande), gravarCopia(chaveEntrega(galeriaId, 'm', c.id), mini)]);
         Object.assign(foto, { previa: true, ...medidas });
-      }
+      }));
       await gravar(s.banco.from('entregas').update({ arquivos: linha.arquivos }).eq('galeria_id', galeriaId));
     }
     return { entrega: await resumo(s, linha), faltam: [...fotosPorId.values()].filter((a) => !a.previa).length };

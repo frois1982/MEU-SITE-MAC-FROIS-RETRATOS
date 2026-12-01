@@ -314,14 +314,18 @@ function rotina(agora) {
 
 /* ——— Cópias de exibição ——— */
 
-var MAX_MINIATURAS = 4;
+var MAX_MINIATURAS = 6;
 
-function buscar_(url, opcoes) {
+function comPermissao_(opcoes) {
   opcoes = opcoes || {};
   opcoes.headers = opcoes.headers || {};
   opcoes.headers.Authorization = 'Bearer ' + ScriptApp.getOAuthToken();
   opcoes.muteHttpExceptions = true;
-  return UrlFetchApp.fetch(url, opcoes);
+  return opcoes;
+}
+
+function buscar_(url, opcoes) {
+  return UrlFetchApp.fetch(url, comPermissao_(opcoes));
 }
 
 /** Todos os itens de uma pasta, em lotes grandes: centenas de fotos saem em uma ou duas consultas. */
@@ -371,17 +375,25 @@ function copias_(raizId, ids, ladoGrande) {
     }
     return salas[pai];
   };
-  return ids.map(function (id) {
+  // Primeiro confere todas; só depois busca as cópias, todas ao mesmo tempo (uma a uma era o que mais demorava).
+  var fotos = ids.map(function (id) {
     var a = Drive.Files.get(String(id), { fields: 'name, parents, thumbnailLink, trashed' });
     if (a.trashed || !a.parents || !daqui(a.parents[0]) || !/\.jpe?g$/i.test(a.name)) throw new Error('Essa foto não está na pasta pedida.');
     if (!a.thumbnailLink) throw new Error('O Google ainda está preparando a foto ' + a.name + '. Tente de novo em instantes.');
-    var copia = function (lado) {
-      var r = buscar_(a.thumbnailLink.replace(/=s\d+[^=\/]*$/, '') + '=s' + lado);
-      if (r.getResponseCode() !== 200) throw new Error('Não consegui a cópia de ' + a.name + ' (' + r.getResponseCode() + ').');
-      return Utilities.base64Encode(r.getContent());
-    };
-    return { id: id, nome: a.name, grande: copia(ladoGrande), mini: copia(640) };
+    return { id: id, nome: a.name, base: a.thumbnailLink.replace(/=s\d+[^=\/]*$/, '') };
   });
+  var pedidos = [];
+  fotos.forEach(function (f) {
+    [ladoGrande, 640].forEach(function (lado) { pedidos.push(comPermissao_({ url: f.base + '=s' + lado })); });
+  });
+  var respostas = UrlFetchApp.fetchAll(pedidos);
+  var conteudo = respostas.map(function (r, i) {
+    // Uma que falhou no meio das outras ganha mais uma chance, sozinha.
+    if (r.getResponseCode() !== 200) r = buscar_(pedidos[i].url);
+    if (r.getResponseCode() !== 200) throw new Error('Não consegui a cópia de ' + fotos[Math.floor(i / 2)].nome + ' (' + r.getResponseCode() + ').');
+    return Utilities.base64Encode(r.getContent());
+  });
+  return fotos.map(function (f, i) { return { id: f.id, nome: f.nome, grande: conteudo[2 * i], mini: conteudo[2 * i + 1] }; });
 }
 
 /** Cópias das fotos finais, para a entrega. */
@@ -391,7 +403,8 @@ function miniaturas(pastaId, ids) {
 }
 
 /* ——— Escolha e Tratamento ———
- * Pastas só do Mac. Nada aqui compartilha, move ou apaga: a "Escolha" é apenas lida e o "Tratamento" só ganha cópias.
+ * Pastas só do Mac. Nada aqui compartilha ou apaga: a "Escolha" é apenas lida. O "Tratamento" ganha cópias e, só
+ * quando o Mac pede, as fotos dele passam para a "Entrega".
  */
 
 var TEMPO_DE_SEPARAR_MS = 25 * 1000;
@@ -443,7 +456,10 @@ function separar(entregaId, nomes) {
   var tratamento = subpasta_(c.dona, NOME_TRATAMENTO) || c.dona.createFolder(NOME_TRATAMENTO);
   var la = Object.create(null);
   arquivosDeDois_(tratamento).forEach(function (a) { la[minusculo(a.nome)] = true; });
-  var r = { copiadas: 0, jaEstavam: 0, naoAchadas: [], repetidas: [], restam: 0 };
+  // O que já passou para a "Entrega" também está feito: separar de novo não traz o original de volta.
+  var entregues = Object.create(null);
+  arquivosDeDois_(pastaSegura_(entregaId)).forEach(function (a) { entregues[minusculo(a.nome)] = true; });
+  var r = { copiadas: 0, jaEstavam: 0, jaNaEntrega: 0, naoAchadas: [], repetidas: [], restam: 0 };
   var vistos = Object.create(null);
   nomes.forEach(function (pedido) {
     pedido = String(pedido);
@@ -456,10 +472,69 @@ function separar(entregaId, nomes) {
     if (achadas.length > 1) { r.repetidas.push(pedido); return; }
     var foto = achadas[0];
     if (la[minusculo(foto.nome)]) { r.jaEstavam++; return; }
+    if (entregues[minusculo(foto.nome)]) { r.jaNaEntrega++; return; }
     if (r.copiadas && Date.now() - comeco > TEMPO_DE_SEPARAR_MS) { r.restam++; return; }
     DriveApp.getFileById(foto.id).makeCopy(foto.nome, tratamento);
     la[minusculo(foto.nome)] = true;
     r.copiadas++;
+  });
+  return r;
+}
+
+/* ——— Do Tratamento para a Entrega ——— */
+
+/** A "Entrega" e o "Tratamento" do mesmo cliente, com o que há em cada um. */
+function tratamentoDe_(entregaId) {
+  var entrega = pastaSegura_(entregaId);
+  recusarComPrivada_(entrega);
+  var dona = pastaDoCliente_(entrega);
+  var tratamento = dona.getId() === entrega.getId() ? null : subpasta_(dona, NOME_TRATAMENTO);
+  if (!tratamento) throw new Error('A pasta de ' + dona.getName() + ' não tem a subpasta "' + NOME_TRATAMENTO + '".');
+  var noTratamento = arquivosDeDois_(tratamento);
+  var naEntrega = arquivosDeDois_(entrega);
+  var ehFoto = function (a) { return /\.jpe?g$/i.test(a.nome); };
+  return {
+    dona: dona, entrega: entrega,
+    fotos: noTratamento.filter(ehFoto),
+    outros: noTratamento.filter(function (a) { return !ehFoto(a); }).map(function (a) { return a.nome; }),
+    naEntrega: naEntrega.filter(ehFoto),
+  };
+}
+
+/** O que há para passar. Só leitura. */
+function verTratamento(entregaId) {
+  var t = tratamentoDe_(entregaId);
+  return { nome: t.dona.getName(), fotos: t.fotos.length, outros: t.outros.length, naEntrega: t.naEntrega.length };
+}
+
+/**
+ * Passa as fotos .jpg do "Tratamento" para a "Entrega", soltas. É o MESMO arquivo mudando de pasta: nada é copiado,
+ * recomprimido nem apagado, e a "Escolha" não é tocada. O que for repetido, ou não for .jpg, fica onde está.
+ * Nunca mexe numa entrega que está no ar: o que entra na "Entrega" aberta o cliente veria na hora.
+ */
+function mover(entregaId) {
+  var comeco = Date.now();
+  var t = tratamentoDe_(entregaId);
+  var registro = ler_(entregaId);
+  if (registro && registro.status === 'liberada') throw new Error('A entrega está no ar. Encerre antes de mover fotos para ela.');
+  if (registro && registro.status === 'apagada') throw new Error('Essa entrega já terminou e a pasta foi para a lixeira.');
+  // Alguém pode ter compartilhado a pasta à mão.
+  if (porLink_(entregaId).length) throw new Error('A pasta "' + NOME_ENTREGA + '" está compartilhada por link. Retire o link no Drive antes de mover.');
+  if (!t.fotos.length && !t.outros.length) return { movidas: 0, jaNaEntrega: [], repetidas: [], outros: [], restam: 0 };
+  var minusculo = function (n) { return String(n).toLowerCase(); };
+  var la = Object.create(null);
+  t.naEntrega.forEach(function (a) { la[minusculo(a.nome)] = true; });
+  var quantas = Object.create(null);
+  t.fotos.forEach(function (a) { quantas[minusculo(a.nome)] = (quantas[minusculo(a.nome)] || 0) + 1; });
+  var r = { movidas: 0, jaNaEntrega: [], repetidas: [], outros: t.outros, restam: 0 };
+  t.fotos.forEach(function (a) {
+    var nome = minusculo(a.nome);
+    // Mesmo nome já na "Entrega", ou duas com o mesmo nome: quem decide qual vale é o Mac.
+    if (la[nome]) { r.jaNaEntrega.push(a.nome); return; }
+    if (quantas[nome] > 1) { r.repetidas.push(a.nome); return; }
+    if (r.movidas && Date.now() - comeco > TEMPO_DE_SEPARAR_MS) { r.restam++; return; }
+    DriveApp.getFileById(a.id).moveTo(t.entrega);
+    r.movidas++;
   });
   return r;
 }
@@ -469,7 +544,9 @@ function separar(entregaId, nomes) {
  * retomável), sem recomprimir nada: cada pedido do site avança um tanto e o seguinte continua de onde parou.
  */
 
-var PEDACO = 32 * 256 * 1024; // 8 MB: o Drive exige múltiplos de 256 KB em todos os pedaços, menos no último
+var GRANULO = 256 * 1024; // o Drive exige múltiplos de 256 KB em todos os pedaços do envio, menos no último
+var PEDACO = 32 * GRANULO; // 8 MB: o maior pedaço que sobe de uma vez
+var PEDACO_DO_CRC = 32 * 1024 * 1024; // quanto de uma foto é lido por vez para calcular o CRC
 var TEMPO_DO_ZIP_MS = 25 * 1000;
 var MAX_ZIP = 4e9;
 var PREFIXO_ZIP = 'zip:';
@@ -484,6 +561,17 @@ var TABELA_CRC_ = (function () {
   }
   return t;
 })();
+
+/** CRC32 sobre um texto em que cada caractere é um byte (latin1). "c" é o estado: comece em 0xffffffff. */
+function crcAtualiza_(c, texto) {
+  for (var i = 0; i < texto.length; i++) c = TABELA_CRC_[(c ^ texto.charCodeAt(i)) & 0xff] ^ (c >>> 8);
+  return c >>> 0;
+}
+
+/** Um trecho do arquivo no Drive (inclusive nas duas pontas). Fica no Drive: nada passa por lista de bytes. */
+function trechoDoArquivo_(id, de, ate) {
+  return buscar_('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media', { headers: { Range: 'bytes=' + de + '-' + ate } });
+}
 
 function crc32_(bytes) {
   var c = 0xffffffff;
@@ -623,12 +711,12 @@ function montarZip(pastaId, agora) {
     props.setProperty(chave, JSON.stringify(estado));
   }
 
-  var pendente = [];
   var parar = false;
-  var enviar = function (bytes) {
-    var fim = enviado + bytes.length - 1;
+  // Um pedaço do ZIP: "carga" é o blob ou a lista de bytes; "tamanho" é quantos bytes do ZIP ele cobre.
+  var enviar = function (carga, tamanho) {
+    var fim = enviado + tamanho - 1;
     var r = buscar_(estado.sessao, {
-      method: 'put', contentType: 'application/zip', payload: bytes, followRedirects: false,
+      method: 'put', contentType: 'application/zip', payload: carga, followRedirects: false,
       headers: { 'Content-Range': 'bytes ' + enviado + '-' + fim + '/' + plano.total },
     });
     var ate = recebido_(r, plano.total);
@@ -636,30 +724,72 @@ function montarZip(pastaId, agora) {
     enviado = ate;
     props.setProperty(chave, JSON.stringify(estado));
   };
-  for (var i = 0; i < plano.lista.length && !parar; i++) {
-    var f = plano.lista[i];
-    var tamanhoDoTrecho = 30 + f.bytesNome.length + f.tamanho;
-    if (f.posicao + tamanhoDoTrecho <= enviado + pendente.length) continue;
-    var dados = DriveApp.getFileById(f.id).getBlob().getBytes();
-    if (dados.length !== f.tamanho) throw new Error('A foto ' + f.nome + ' mudou durante o ZIP. Toque de novo.');
-    estado.crcs[i] = crc32_(dados);
-    var trecho = cabecalho_(f, estado.crcs[i], estado.data);
-    juntar_(trecho, dados);
-    // Retomando no meio desta foto: o que o Drive já tem fica de fora.
-    var corte = enviado + pendente.length - f.posicao;
-    pendente = pendente.concat(corte > 0 ? trecho.slice(corte) : trecho);
-    while (pendente.length >= PEDACO && !parar) {
-      enviar(pendente.slice(0, PEDACO));
-      pendente = pendente.slice(PEDACO);
-      parar = Date.now() - comeco > TEMPO_DO_ZIP_MS && enviado < plano.total;
+  // O CRC de cada foto vem do texto do arquivo (latin1: um caractere por byte). Passar a foto por uma lista de
+  // bytes, como era antes, custava mais de 10 s por foto de 11 MB; assim, menos de 1 s.
+  var crcDe = function (i) {
+    if (estado.crcs[i] !== undefined && estado.crcs[i] !== null) return estado.crcs[i];
+    var f = plano.lista[i], c = 0xffffffff, lidos = 0;
+    while (lidos < f.tamanho) {
+      var ate = Math.min(lidos + PEDACO_DO_CRC, f.tamanho);
+      var r = trechoDoArquivo_(f.id, lidos, ate - 1);
+      if (r.getResponseCode() !== 200 && r.getResponseCode() !== 206) throw new Error('Não consegui ler a foto ' + f.nome + ' (' + r.getResponseCode() + ').');
+      var texto = r.getContentText('ISO-8859-1');
+      if (texto.length !== ate - lidos) throw new Error('A foto ' + f.nome + ' mudou durante o ZIP. Toque de novo.');
+      c = crcAtualiza_(c, texto);
+      lidos = ate;
     }
-  }
-  if (!parar) {
-    var inicioDaCauda = enviado + pendente.length;
-    var fimDoZip = indice_(plano.lista, estado.crcs, estado.data, plano.inicioDoIndice);
-    pendente = pendente.concat(inicioDaCauda > plano.inicioDoIndice ? fimDoZip.slice(inicioDaCauda - plano.inicioDoIndice) : fimDoZip);
-    while (pendente.length > PEDACO) { enviar(pendente.slice(0, PEDACO)); pendente = pendente.slice(PEDACO); }
-    if (pendente.length) enviar(pendente);
+    estado.crcs[i] = (c ^ 0xffffffff) >>> 0;
+    return estado.crcs[i];
+  };
+  // Pedaço que mistura cabeçalhos, pontas de fotos e/ou o índice: é montado em lista de bytes, mas tem só 256 KB.
+  var pedacoMisto = function (inicio, tamanho) {
+    var fim = inicio + tamanho, lista = [];
+    for (var i = 0; i < plano.lista.length; i++) {
+      var f = plano.lista[i];
+      var cab = 30 + f.bytesNome.length, dados0 = f.posicao + cab, dados1 = dados0 + f.tamanho;
+      if (dados1 <= inicio) continue;
+      if (f.posicao >= fim) break;
+      if (inicio < dados0) {
+        var h = cabecalho_(f, crcDe(i), estado.data);
+        juntar_(lista, h.slice(Math.max(inicio, f.posicao) - f.posicao, Math.min(fim, dados0) - f.posicao));
+      }
+      var de = Math.max(inicio, dados0), ate = Math.min(fim, dados1);
+      if (de < ate) {
+        var r = trechoDoArquivo_(f.id, de - dados0, ate - dados0 - 1);
+        var bytes = r.getBlob().getBytes();
+        if (bytes.length !== ate - de) throw new Error('A foto ' + f.nome + ' mudou durante o ZIP. Toque de novo.');
+        juntar_(lista, bytes);
+      }
+    }
+    if (fim > plano.inicioDoIndice) {
+      for (var k = 0; k < plano.lista.length; k++) crcDe(k);
+      var cauda = indice_(plano.lista, estado.crcs, estado.data, plano.inicioDoIndice);
+      juntar_(lista, cauda.slice(Math.max(inicio, plano.inicioDoIndice) - plano.inicioDoIndice, Math.min(fim, plano.total) - plano.inicioDoIndice));
+    }
+    if (lista.length !== tamanho) throw new Error('O ZIP saiu com tamanho errado. Toque de novo.');
+    return lista;
+  };
+  // Dentro da foto, o pedaço é o próprio arquivo do Drive (sem passar por lista de bytes), em blocos de até 8 MB.
+  var pedacoPuro = function (f, inicio, tamanho) {
+    var dados0 = f.posicao + 30 + f.bytesNome.length;
+    var r = trechoDoArquivo_(f.id, inicio - dados0, inicio - dados0 + tamanho - 1);
+    if (r.getResponseCode() !== 206) throw new Error('O Drive não devolveu o trecho de ' + f.nome + ' (' + r.getResponseCode() + ').');
+    return r.getBlob();
+  };
+  while (enviado < plano.total && !parar) {
+    var dentro = null;
+    for (var i = 0; i < plano.lista.length; i++) {
+      var g = plano.lista[i], d0 = g.posicao + 30 + g.bytesNome.length;
+      if (enviado >= d0 && enviado < d0 + g.tamanho) { dentro = { f: g, resta: d0 + g.tamanho - enviado }; break; }
+    }
+    var blocos = dentro ? Math.min(PEDACO / GRANULO, Math.floor(dentro.resta / GRANULO)) : 0;
+    if (blocos >= 1) {
+      enviar(pedacoPuro(dentro.f, enviado, blocos * GRANULO), blocos * GRANULO);
+    } else {
+      var tam = Math.min(GRANULO, plano.total - enviado);
+      enviar(pedacoMisto(enviado, tam), tam);
+    }
+    parar = Date.now() - comeco > TEMPO_DO_ZIP_MS && enviado < plano.total;
   }
   if (enviado < plano.total) return resposta(enviado, false);
   // O Drive pode levar um instante para mostrar o arquivo na busca: o próximo pedido confirma.
@@ -711,7 +841,7 @@ function listarPastas() {
     if (!entrega && (subpasta_(p, NOME_PRIVADA) || subpasta_(p, NOME_TRATAMENTO))) continue;
     var alvo = entrega || p;
     var registro = ler_(alvo.getId());
-    lista.push({ id: alvo.getId(), nome: p.getName(), status: registro ? registro.status : null });
+    lista.push({ id: alvo.getId(), nome: p.getName(), status: registro ? registro.status : null, subpasta: !!entrega });
   }
   return lista.sort(function (x, y) { return y.nome.localeCompare(x.nome, 'pt-BR', { numeric: true }); });
 }
@@ -790,6 +920,8 @@ function atender_(pedido) {
   if (pedido.acao === 'escolha_listar') return listarEscolha(String(pedido.pasta || ''));
   if (pedido.acao === 'escolha_miniaturas') return miniaturasDaEscolha(String(pedido.pasta || ''), pedido.ids);
   if (pedido.acao === 'separar') return comTrava_(function () { return separar(String(pedido.pasta || ''), pedido.nomes); });
+  if (pedido.acao === 'tratamento_ver') return verTratamento(String(pedido.pasta || ''));
+  if (pedido.acao === 'mover') return comTrava_(function () { return mover(String(pedido.pasta || '')); });
   if (pedido.acao === 'miniaturas') return miniaturas(String(pedido.pasta || ''), pedido.ids);
   if (pedido.acao === 'zip') return comTrava_(function () { return montarZip(String(pedido.pasta || '')); });
   if (pedido.acao === 'conferir') return conferirPasta(String(pedido.pasta || ''));

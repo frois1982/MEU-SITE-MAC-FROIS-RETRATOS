@@ -1,13 +1,12 @@
 // Painel do Mac: entrar, criar galerias, enviar as prévias da pré-curadoria, acompanhar seleções e pedidos.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, ExternalLink, Loader2, LogOut, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, Loader2, LogOut, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { api, botao, botaoLinha, campo, linkEstavel, linkWhats } from './comum';
 import { Cabecalho, Cartoes, FundoVivo, Mini, simples } from './Painel';
 import { Clientes } from './Clientes';
 import { Entregas } from './Entregas';
 import { EditarPrazo, AtalhosPrazo, PrazoEntrega } from './Prazo';
-import { EntregaPainel } from './EntregaPainel';
 import { RegistrarEscolha } from './RegistrarEscolha';
 import { Enviada } from './Enviada';
 import { Selecionadas, TodasAsFotos } from './Fotos';
@@ -485,8 +484,11 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
         <SepararEscolhidas key={`separar-${id}`} id={id} quantas={d.selecionadas.length} />
       )}
 
-      {g.status !== 'rascunho' && (
-        <EntregaPainel key={`entrega-${id}`} id={id} cliente={g.cliente_nome} status={g.status} whatsappCliente={g.cliente_whatsapp} linkCliente={linkCliente} onMudou={carregar} />
+      {!['rascunho', 'enviada'].includes(g.status) && (
+        <div className="mt-3 flex flex-wrap items-center gap-4 border border-[#d4a54a]/40 bg-black/60 p-5">
+          <p className="flex-1 min-w-[240px] text-xs text-zinc-400 leading-relaxed">Fotos tratadas: passar para a “Entrega”, liberar o download e enviar ao cliente é tudo na aba Entregas.</p>
+          <Link className={botao} to={`/estudio/entregas?abrir=${id}`}>Fazer a entrega <ArrowRight size={14} /></Link>
+        </div>
       )}
 
       <TodasAsFotos key={id} fotos={d.fotos} selecionadas={d.selecionadas} capaId={g.capa_foto_id} podeRemover={g.status !== 'selecao_finalizada'}

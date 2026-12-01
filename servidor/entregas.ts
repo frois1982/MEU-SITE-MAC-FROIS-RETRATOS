@@ -28,7 +28,7 @@ const enderecoValido = (u: string) => /^https:\/\/script\.google\.com\/macros\/s
 export const driveConfigurado = () => enderecoValido(process.env.ENTREGAS_URL || '') && (process.env.ENTREGAS_CHAVE || '').length >= 32;
 
 /** Faz um pedido ao programa do Drive. A senha vai no corpo (nunca no endereço) e só para o script.google.com. */
-export const pedirDrive = async <T = any>(acao: 'pastas' | 'criar_pasta' | 'escolha_listar' | 'escolha_miniaturas' | 'separar' | 'conferir' | 'miniaturas' | 'zip' | 'liberar' | 'encerrar', dados: Record<string, unknown> = {}, buscar: typeof fetch = fetch): Promise<T> => {
+export const pedirDrive = async <T = any>(acao: 'pastas' | 'criar_pasta' | 'escolha_listar' | 'escolha_miniaturas' | 'separar' | 'tratamento_ver' | 'mover' | 'conferir' | 'miniaturas' | 'zip' | 'liberar' | 'encerrar', dados: Record<string, unknown> = {}, buscar: typeof fetch = fetch): Promise<T> => {
   if (!driveConfigurado()) throw new Error('A ligação com o Google Drive ainda não está configurada.');
   let j: any;
   try {

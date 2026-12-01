@@ -100,19 +100,21 @@ export const SepararEscolhidas: React.FC<{ id: string; quantas: number }> = ({ i
   const drive = usarDrive(id);
   const separar = (pastaId?: string) => drive.rodar(async () => {
     drive.setAndamento('Separando as escolhidas no Drive…');
-    let pasta = pastaId ?? '', copiadas = 0, primeiraJaEstavam = -1;
+    let pasta = pastaId ?? '', copiadas = 0, primeiraJaEstavam = -1, naEntrega = -1;
     for (;;) {
       const r = await api('drive_separar', { id, pasta_id: pasta });
       if (r.escolher) return drive.setPastas(r.escolher);
       pasta = r.pasta_id;
       const s = r.separacao;
       if (primeiraJaEstavam < 0) primeiraJaEstavam = s.jaEstavam;
+      if (naEntrega < 0) naEntrega = s.jaNaEntrega ?? 0;
       copiadas += s.copiadas;
       if (!s.restam) {
         const avisos: string[] = [];
         if (s.naoAchadas.length) avisos.push(`Não achei na “Escolha” (${s.naoAchadas.length}): ${lista(s.naoAchadas)}.`);
         if (s.repetidas.length) avisos.push(`Há mais de um arquivo com este nome na “Escolha”, então não copiei (${s.repetidas.length}): ${lista(s.repetidas)}.`);
-        const noTratamento = r.escolhidas - s.naoAchadas.length - s.repetidas.length;
+        const noTratamento = r.escolhidas - s.naoAchadas.length - s.repetidas.length - naEntrega;
+        if (naEntrega) avisos.unshift(`${plural(naEntrega, 'já está', 'já estão')} na “Entrega” e não ${naEntrega === 1 ? 'voltou' : 'voltaram'} para o “Tratamento”.`);
         const texto = `${noTratamento} de ${plural(r.escolhidas, 'escolhida', 'escolhidas')} no “Tratamento”: ${plural(copiadas, 'copiada agora', 'copiadas agora')}`
           + `${primeiraJaEstavam ? `, ${primeiraJaEstavam} já ${primeiraJaEstavam === 1 ? 'estava' : 'estavam'} lá` : ''}.`;
         return drive.setMsg({ texto, avisos });

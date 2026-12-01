@@ -1,7 +1,8 @@
-// Aba Entregas: o que falta entregar, o que está no ar para o cliente e o que já foi encerrado.
+// Aba Entregas: o que falta entregar, o que está no ar e o que foi encerrado. Abrindo uma, faz-se a entrega inteira.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Search } from 'lucide-react';
+import { EntregaPainel } from './EntregaPainel';
 import { api, botaoLinha, campo, linkEstavel } from './comum';
 import { Cabecalho, Cartoes, Mini, simples } from './Painel';
 
@@ -32,7 +33,38 @@ const detalhe = (l: Linha): string => {
   return `Entregue em ${dia(l.liberada_em)}${l.apagar_em ? ` · arquivos guardados até ${dia(l.apagar_em)}` : ''}`;
 };
 
+/** Uma entrega aberta: do "Tratamento" até o envio ao cliente. */
+const EntregaAberta: React.FC<{ id: string }> = ({ id }) => {
+  const [d, setD] = useState<any>(null);
+  const [msg, setMsg] = useState('');
+  const carregar = useCallback(() => api('detalhe', undefined, `&id=${id}`).then((j) => { setD(j); setMsg(''); }).catch((e) => setMsg(e.message)), [id]);
+  useEffect(() => { window.scrollTo(0, 0); carregar(); }, [carregar]);
+  const g = d?.galeria;
+  return (
+    <div className="max-w-6xl mx-auto px-4 md:px-8 py-10">
+      <Link to="/estudio/entregas" className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-zinc-500 hover:text-white"><ArrowLeft size={14} /> Entregas</Link>
+      {!g && <p className="mt-6 text-sm text-zinc-500" role={msg ? 'alert' : undefined}>{msg || 'Carregando…'}</p>}
+      {g && (
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-4 mt-4">
+            <div><h1 className="font-serif text-3xl text-white">{g.cliente_nome}</h1><p className="text-sm text-zinc-500 mt-1">{g.titulo}{d.selecionadas.length ? ` · ${d.selecionadas.length} foto${d.selecionadas.length === 1 ? ' escolhida' : 's escolhidas'}` : ''}</p></div>
+            <Link to={`/estudio/${id}`} className={botaoLinha}>Ver a galeria (seleção)</Link>
+          </div>
+          <EntregaPainel id={id} cliente={g.cliente_nome} status={g.status} whatsappCliente={g.cliente_whatsapp} emailCliente={g.cliente_email}
+            emailEstudio={d.email_estudio} linkCliente={`${location.origin}/galeria/${g.slug}${g.codigo_acesso ? `?acesso=${g.codigo_acesso}` : ''}`} onMudou={carregar} />
+        </>
+      )}
+    </div>
+  );
+};
+
 export const Entregas: React.FC = () => {
+  const [parametros] = useSearchParams();
+  const abrir = parametros.get('abrir');
+  return abrir ? <EntregaAberta key={abrir} id={abrir} /> : <ListaDeEntregas />;
+};
+
+const ListaDeEntregas: React.FC = () => {
   const [lista, setLista] = useState<Linha[] | null>(null);
   const [msg, setMsg] = useState('');
   const [filtro, setFiltro] = useState('');
@@ -86,7 +118,7 @@ export const Entregas: React.FC = () => {
           <h2 className={`text-[11px] uppercase tracking-[0.3em] mb-3 ${g.cor}`}>{g.titulo} ({g.linhas.length})</h2>
           <div className="border border-zinc-800/80 divide-y divide-zinc-900 bg-black/75 backdrop-blur-md">
             {g.linhas.map((l) => (
-              <Link key={l.id} to={`/estudio/${l.id}`} className="linha-viva flex flex-wrap items-center gap-x-6 gap-y-2 p-3 md:p-4">
+              <Link key={l.id} to={`/estudio/entregas?abrir=${l.id}`} className="linha-viva flex flex-wrap items-center gap-x-6 gap-y-2 p-3 md:p-4">
                 <div className="min-w-[220px] flex-1 flex items-center gap-4">
                   <Mini src={l.capa} nome={l.cliente_nome} />
                   <div className="min-w-0">

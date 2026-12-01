@@ -312,6 +312,7 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     Object.assign(c.m.ctx.Utilities, { base64Encode: (x) => Buffer.from(x).toString('base64') });
     c.m.ctx.ScriptApp.getOAuthToken = () => 'ficha';
     c.m.ctx.UrlFetchApp = { fetch: (url) => { pedidos.push(url); const l = url.endsWith('=s640') ? 640 : 1600; return { getResponseCode: () => 200, getContent: () => [...Buffer.from(jpeg(l, Math.round(l * 2 / 3)), 'base64')] }; } };
+    c.m.ctx.UrlFetchApp.fetchAll = (l) => l.map((p) => c.m.ctx.UrlFetchApp.fetch(p.url, p));
     c.s.gravarCopia = async (chave) => { gravadas.push(chave); };
     const rodar = (acao, corpo = {}) => escolhaDrive.acaoDrive(acao, 'g3', corpo, c.s);
     const daGaleria = () => c.banco.tabelas.fotos.filter((f) => f.galeria_id === 'g3').sort((x, y) => x.ordem - y.ordem);
@@ -324,7 +325,7 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
   await caso('puxar da Escolha: a galeria nasce em ordem, aos poucos, com cópias leves e a pasta achada pelo nome', async () => {
     const c = ensaio(NOMES);
     const um = await c.rodar('drive_importar');
-    assert.deepEqual([um.importadas, um.faltam, um.naEscolha, um.pasta_id], [3, 4, 7, c.idEntrega]);
+    assert.deepEqual([um.importadas, um.faltam, um.naEscolha, um.pasta_id], [6, 1, 7, c.idEntrega]);
     assert.equal(c.galeria.capa_foto_id, c.daGaleria()[0].id);
     await c.importarTudo();
     assert.deepEqual(c.daGaleria().map((f) => f.arquivo), NOMES);
@@ -389,6 +390,51 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     const passa = com([500, 'rede', 200]); await passa.gravar('k', new Uint8Array(1)); assert.equal(passa.vezes(), 3);
     const recusada = com([403]); await recusa(recusada.gravar('k', new Uint8Array(1)), 502, /403/); assert.equal(recusada.vezes(), 1);
     const nunca = com([503]); await recusa(nunca.gravar('k', new Uint8Array(1)), 502, /503/); assert.equal(nunca.vezes(), 4);
+  });
+
+  await caso('aba Entregas: conta o "Tratamento", move para a "Entrega" e prepara; a galeria fica ligada à entrega', async () => {
+    const c = ensaio(NOMES.slice(0, 3)); await c.importarTudo(); c.galeria.status = 'selecao_finalizada';
+    c.banco.tabelas.selecoes.push(...c.daGaleria().slice(0, 2).map((f) => ({ galeria_id: 'g3', foto_id: f.id })));
+    await c.rodar('drive_separar');
+    const visto = await c.rodar('drive_tratamento');
+    assert.deepEqual([visto.pasta_id, visto.tratamento.fotos, visto.tratamento.naEntrega], [c.idEntrega, 2, 0]);
+    assert.equal(c.noTratamento().length, 2, 'contar não move');
+    const r = await c.rodar('drive_mover', { pasta_id: visto.pasta_id });
+    assert.deepEqual([r.mudanca.movidas, r.mudanca.restam], [2, 0]); assert.deepEqual(c.noTratamento(), []);
+    const lida = (await painel.acaoEntrega('entrega_pasta', 'g3', { pasta_id: c.idEntrega }, c.s)).entrega;
+    assert.deepEqual(lida.arquivos.map((a) => a.nome), NOMES.slice(0, 2));
+    assert.ok([...c.m.itens.values()].every((x) => x.acesso === 'PRIVATE'));
+  });
+
+  await caso('mover com a entrega no ar é recusado pelo site antes de chegar ao Drive', async () => {
+    const c = ensaio(NOMES.slice(0, 1)); c.galeria.status = 'selecao_finalizada';
+    c.banco.tabelas.entregas.push({ galeria_id: 'g3', pasta_id: c.idEntrega, status: 'liberada', arquivos: [] });
+    let pediu = 0; const real = c.s.drive; c.s.drive = (a, d) => { pediu++; return real(a, d); };
+    for (const acao of ['drive_tratamento', 'drive_mover']) await recusa(c.rodar(acao), 409, /no ar/);
+    assert.equal(pediu, 0);
+  });
+
+  await caso('e-mail da entrega: só com o download aberto, para quem for marcado, com o link e o prazo', async () => {
+    const c = cenario(); const g = c.banco.tabelas.galerias[0];
+    Object.assign(g, { cliente_nome: 'Maria Teste', cliente_email: 'maria@exemplo.test', titulo: 'Retratos', slug: 'maria-x', codigo_acesso: 'ABC234' });
+    const mandados = []; let falha = false, ligado = true;
+    c.s.origem = 'https://site.invalid';
+    c.s.email = { configurado: () => ligado, estudio: () => 'estudio@exemplo.test', enviar: async (d) => { if (falha) throw new Error('fora do ar'); mandados.push(d); } };
+    const pedir = (corpo = { para_cliente: true }) => c.fazer('entrega_email', corpo);
+    await recusa(pedir(), 409, /Libere/);
+    await c.fazer('entrega_pasta', { pasta_id: PASTA }); await recusa(pedir(), 409, /Libere/);
+    await c.previas(['f1', 'f2']); await c.fazer('entrega_liberar', { dias: 5 });
+    await recusa(pedir({}), 400, /quem recebe/);
+    assert.deepEqual(await pedir(), { email: 'enviado', copia: 'nao_pedido' });
+    assert.deepEqual([mandados[0].para, mandados[0].copia, mandados[0].link, mandados[0].codigo], ['maria@exemplo.test', false, 'https://site.invalid/galeria/maria-x?acesso=ABC234', 'ABC234']);
+    assert.equal(mandados[0].ate, c.banco.tabelas.entregas[0].expira_em);
+    assert.deepEqual(await pedir({ para_mim: true }), { email: 'nao_pedido', copia: 'enviado' }); assert.equal(mandados[1].para, 'estudio@exemplo.test');
+    g.cliente_email = null; assert.equal((await pedir()).email, 'sem_email'); g.cliente_email = 'maria@exemplo.test';
+    falha = true; assert.match((await pedir()).email, /falhou: fora do ar/); falha = false;
+    ligado = false; await recusa(pedir(), 503, /não está configurado/); ligado = true;
+    c.banco.tabelas.entregas[0].expira_em = '2020-01-01T00:00:00.000Z'; await recusa(pedir(), 409, /Libere/);
+    await c.fazer('entrega_encerrar'); await recusa(pedir(), 409, /Libere/);
+    assert.equal(mandados.length, 2);
   });
 
   console.log(`\n${total} testes passaram.`);
