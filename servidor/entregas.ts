@@ -1,0 +1,120 @@
+// Entrega das fotos tratadas: conversa com o programa do Google Drive e monta o que o cliente recebe.
+
+export type ArquivoEntrega = {
+  id: string; nome: string; tamanho: number; tipo: 'foto' | 'zip'; sala: string;
+  largura?: number | null; altura?: number | null; previa?: boolean;
+};
+export type LinhaEntrega = {
+  galeria_id: string; pasta_id: string; pasta_nome: string; arquivos: ArquivoEntrega[];
+  status: 'preparando' | 'liberada' | 'encerrada';
+  liberada_em: string | null; expira_em: string | null; apagar_em: string | null;
+};
+
+export const idDrive = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{15,100}$/.test(v);
+
+/** Cópia leve (para ver na tela) de uma foto entregue. Pelo código do Drive: nomes repetidos em salas diferentes não colidem. */
+export const chaveEntrega = (galeriaId: string, tipo: 'p' | 'm', id: string) => `g/${galeriaId}/e/${tipo}/${id}.jpg`;
+export const chavesDaEntrega = (galeriaId: string, arquivos: ArquivoEntrega[]) =>
+  arquivos.filter((a) => a.tipo === 'foto').flatMap((a) => [chaveEntrega(galeriaId, 'p', a.id), chaveEntrega(galeriaId, 'm', a.id)]);
+
+/** Download direto do original, sem login (testado no computador e no celular). */
+export const linkDownload = (id: string) => `https://drive.usercontent.google.com/download?export=download&id=${encodeURIComponent(id)}`;
+
+/** A tabela ainda não foi criada no banco (supabase/005_entregas.sql). */
+export const semTabela = (e?: { code?: string; message?: string } | null) =>
+  !!e && (e.code === '42P01' || e.code === 'PGRST205' || /relation .*entregas.* does not exist|could not find the table .*entregas/i.test(e.message || ''));
+
+const enderecoValido = (u: string) => /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u);
+export const driveConfigurado = () => enderecoValido(process.env.ENTREGAS_URL || '') && (process.env.ENTREGAS_CHAVE || '').length >= 32;
+
+/** Faz um pedido ao programa do Drive. A senha vai no corpo (nunca no endereço) e só para o script.google.com. */
+export const pedirDrive = async <T = any>(acao: 'pastas' | 'conferir' | 'liberar' | 'encerrar', dados: Record<string, unknown> = {}, buscar: typeof fetch = fetch): Promise<T> => {
+  if (!driveConfigurado()) throw new Error('A ligação com o Google Drive ainda não está configurada.');
+  let j: any;
+  try {
+    const r = await buscar(process.env.ENTREGAS_URL!, {
+      method: 'POST',
+      // text/plain: é como o Apps Script recebe o corpo sem complicação.
+      headers: { 'content-type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ ...dados, acao, chave: process.env.ENTREGAS_CHAVE }),
+      redirect: 'follow',
+      signal: AbortSignal.timeout(55_000),
+    });
+    j = JSON.parse(await r.text());
+  } catch (e: any) {
+    console.error('[drive]', acao, e.message);
+    throw new Error('Não consegui falar com o Google Drive. Tente de novo em instantes.');
+  }
+  if (!j?.ok) throw new Error(String(j?.erro || 'O Google Drive recusou o pedido.'));
+  return j.dados as T;
+};
+
+/** Nomes de foto repetidos na mesma entrega impedem casar cada cópia com o original. */
+export const nomesRepetidos = (arquivos: ArquivoEntrega[]) => {
+  const vistos = new Set<string>(), repetidos = new Set<string>();
+  for (const a of arquivos) {
+    if (a.tipo !== 'foto') continue;
+    const nome = a.nome.toLowerCase();
+    if (vistos.has(nome)) repetidos.add(a.nome);
+    vistos.add(nome);
+  }
+  return [...repetidos];
+};
+
+/** Junta a lista atual do Drive com o que já se sabia (cópias enviadas). Arquivo trocado precisa de cópia nova. */
+export const juntarArquivos = (doDrive: ArquivoEntrega[], antigos: ArquivoEntrega[]): ArquivoEntrega[] => {
+  const antes = new Map(antigos.map((a) => [a.id, a]));
+  return doDrive.filter((a) => idDrive(a.id)).map((a) => {
+    const base: ArquivoEntrega = {
+      id: a.id, nome: String(a.nome), tamanho: Number(a.tamanho) || 0, tipo: a.tipo === 'zip' ? 'zip' : 'foto', sala: String(a.sala || ''),
+    };
+    const v = antes.get(a.id);
+    return v?.previa && v.tamanho === base.tamanho ? { ...base, previa: true, largura: v.largura, altura: v.altura } : base;
+  });
+};
+
+/**
+ * Prévia da seleção já apagada pela limpeza dos 90 dias: o registro da foto fica (nome e escolha do cliente), com
+ * o caminho do arquivo em branco.
+ */
+export const fotoApagada = (f: { chave_r2?: string | null }) => f.chave_r2 === '';
+
+/** O que o painel mostra no lugar de uma prévia apagada. */
+export const MINI_APAGADA = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="100%" height="100%" fill="#18181b"/><g fill="#a1a1aa" font-family="sans-serif" font-size="26" text-anchor="middle"><text x="200" y="240">Prévia apagada</text><text x="200" y="278">(90 dias)</text></g></svg>')}`;
+
+/** Passados os 90 dias da entrega final, os arquivos não podem mais ficar guardados (Política de Privacidade). */
+export const guardaVencida = (linha: Pick<LinhaEntrega, 'apagar_em'> | null | undefined, agora = Date.now()) =>
+  !!linha?.apagar_em && Date.parse(linha.apagar_em) <= agora;
+
+/** O que falta para poder liberar (texto para o painel); null = pronto. */
+export const impedimento = (arquivos: ArquivoEntrega[]) => {
+  const fotos = arquivos.filter((a) => a.tipo === 'foto');
+  if (!fotos.length) return 'A pasta não tem fotos .jpg.';
+  const repetidos = nomesRepetidos(arquivos);
+  if (repetidos.length) return `Há fotos com o mesmo nome na pasta: ${repetidos.slice(0, 5).join(', ')}.`;
+  const faltam = fotos.filter((a) => !a.previa).length;
+  if (faltam) return faltam === 1 ? 'Falta enviar a cópia de exibição de 1 foto.' : `Faltam as cópias de exibição de ${faltam} fotos.`;
+  return null;
+};
+
+/**
+ * O que vai para a tela do cliente. Vencido o prazo, NENHUM código de arquivo sai do servidor.
+ * null = ainda não há entrega pelo site.
+ */
+export const entregaDoCliente = async (
+  linha: LinhaEntrega | null | undefined,
+  linkLeitura: (chave: string) => Promise<string>,
+  agora = Date.now(),
+) => {
+  if (!linha || linha.status === 'preparando') return null;
+  if (linha.status !== 'liberada' || !linha.expira_em || !(agora < Date.parse(linha.expira_em))) return { encerrada: true as const };
+  const fotos = await Promise.all(linha.arquivos.filter((a) => a.tipo === 'foto' && a.previa).map(async (a) => ({
+    id: a.id, nome: a.nome, sala: a.sala, baixar: linkDownload(a.id),
+    grande: await linkLeitura(chaveEntrega(linha.galeria_id, 'p', a.id)),
+    mini: await linkLeitura(chaveEntrega(linha.galeria_id, 'm', a.id)),
+  })));
+  return {
+    encerrada: false as const, liberadaEm: linha.liberada_em, ate: linha.expira_em, apagarEm: linha.apagar_em, fotos,
+    zips: linha.arquivos.filter((a) => a.tipo === 'zip').map((a) => ({ nome: a.nome, tamanho: a.tamanho, url: linkDownload(a.id) })),
+  };
+};

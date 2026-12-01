@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
@@ -19,6 +20,9 @@ const LandingRota = lazy(() => import('./pages/LandingRota'));
 const Galeria = lazy(() => import('./pages/galeria/Galeria'));
 // Painel do Mac (protegido por senha no servidor).
 const Estudio = lazy(() => import('./pages/estudio/Estudio'));
+
+// Demonstração da Entrega: só no ambiente de teste (não entra no site publicado).
+const EntregaDemo = import.meta.env.DEV ? lazy(() => import('./pages/entrega/Demo')) : null;
 
 // Scroll to top helper
 const ScrollToTop = () => {
@@ -49,6 +53,7 @@ const App: React.FC = () => {
             <Route path="/jornada" element={<Navigate to="/" replace />} />
             <Route path="/contato" element={<Contact />} />
             <Route path="/galeria/:slug" element={<Galeria />} />
+            {EntregaDemo && <Route path="/entrega/demo" element={<EntregaDemo />} />}
             <Route path="/estudio" element={<Estudio />} />
             <Route path="/estudio/:id" element={<Estudio />} />
             {/* qualquer outro endereço: páginas de destino (casal, praias, advogados, médicos...) */}

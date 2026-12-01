@@ -8,6 +8,8 @@ import { sincronizarCobranca, descartarCobranca } from '../servidor/pagamentos.j
 import { asaasConfigurado } from '../servidor/asaas.js';
 import { acharCliente, clienteDaGaleria, dadosCliente } from '../servidor/clientes.js';
 import { randomBytes } from 'node:crypto';
+import { acaoEntrega, aoApagarGaleria, Recusa } from '../servidor/entregas-painel.js';
+import { fotoApagada, MINI_APAGADA } from '../servidor/entregas.js';
 
 export const config = { runtime: 'nodejs' };
 
@@ -40,10 +42,10 @@ const arquivoValido =(n: unknown): n is string => typeof n === 'string' && /^[^/
 /** Acrescenta a miniatura da capa de cada galeria. Se falhar, a lista aparece sem as fotinhos. */
 const comCapas = async <T extends { id: string; capa_foto_id?: string | null }>(galerias: T[]): Promise<(T & { capa: string | null })[]> => {
   const ids = galerias.map((g) => g.capa_foto_id).filter(Boolean) as string[];
-  const { data } = ids.length ? await db().from('fotos').select('id, galeria_id, arquivo').in('id', ids) : { data: [] as any[] };
+  const { data } = ids.length ? await db().from('fotos').select('id, galeria_id, arquivo, chave_r2').in('id', ids) : { data: [] as any[] };
   return Promise.all(galerias.map(async (g) => {
     const f = (data || []).find((x: any) => x.id === g.capa_foto_id);
-    const capa = f ? await linkLeitura(chaveFoto(g.id, 'm', f.arquivo)).catch(() => null) : null;
+    const capa = f && !fotoApagada(f) ? await linkLeitura(chaveFoto(g.id, 'm', f.arquivo)).catch(() => null) : null;
     return { ...g, capa };
   }));
 };
@@ -170,6 +172,17 @@ export default async function handler(req: any, res: any) {
   }
 
   const id = String(corpo.id || req.query.id || '');
+  const servicos = { banco, linkEnvio, linkLeitura, apagarArquivos };
+
+  // ——— Entrega das fotos tratadas (originais no Google Drive) ———
+  if (acao.startsWith('entrega_')) {
+    if (!['entrega_ver', 'entrega_pastas'].includes(acao) && req.method !== 'POST') return erro(res, 405, 'Use POST.');
+    try { return res.status(200).json(await acaoEntrega(acao, id, corpo, servicos)); }
+    catch (e: any) {
+      if (!(e instanceof Recusa)) console.error('[entrega]', e.message);
+      return erro(res, e instanceof Recusa ? e.status : 500, e.message);
+    }
+  }
 
   // Apaga a galeria de vez: fotos, seleção e pedidos. O cadastro do cliente fica.
   if (acao === 'apagar_galeria') {
@@ -189,10 +202,14 @@ export default async function handler(req: any, res: any) {
         if (!(await descartarCobranca(pedido))) return erro(res, 409, 'Um pedido desta galeria acabou de ser pago. Confira antes de apagar.');
       } catch (e: any) { return erro(res, 502, e.message); }
     }
+    // Entrega aberta no Drive é fechada antes: a pasta não pode ficar compartilhada sem a galeria.
+    let copias: string[] = [];
+    try { copias = await aoApagarGaleria(id, servicos); }
+    catch (e: any) { return erro(res, e instanceof Recusa ? e.status : 500, e.message); }
     const { error } = await banco.from('galerias').delete().eq('id', id);
     if (error) return erro(res, 500, error.message);
     try {
-      await apagarArquivos((f.data || []).flatMap((x) => [chaveFoto(id, 'p', x.arquivo), chaveFoto(id, 'm', x.arquivo)]));
+      await apagarArquivos([...(f.data || []).flatMap((x) => [chaveFoto(id, 'p', x.arquivo), chaveFoto(id, 'm', x.arquivo)]), ...copias]);
     } catch (e: any) { console.error('[apagar_galeria] fotos não removidas', id, e.message); }
     return res.status(200).json({ ok: true });
   }
@@ -207,7 +224,7 @@ export default async function handler(req: any, res: any) {
     ]);
     const lista = await Promise.all((fotos || []).map(async (f) => ({
       id: f.id, arquivo: f.arquivo, largura: f.largura, altura: f.altura,
-      mini: await linkLeitura(chaveFoto(id, 'm', f.arquivo)),
+      mini: fotoApagada(f) ? MINI_APAGADA : await linkLeitura(chaveFoto(id, 'm', f.arquivo)),
     })));
     const { senha_hash, ...galeria } = g;
     return res.status(200).json({ galeria: { ...galeria, tem_senha: !!senha_hash }, fotos: lista, selecionadas: (sel || []).map((s) => s.foto_id), pedidos });
@@ -217,6 +234,9 @@ export default async function handler(req: any, res: any) {
     const arquivos: unknown[] = Array.isArray(corpo.arquivos) ? corpo.arquivos : [];
     if (!id || !arquivos.length || arquivos.length > 60) return erro(res, 400, 'Envie de 1 a 60 arquivos por vez.');
     if (!arquivos.every(arquivoValido)) return erro(res, 400, 'Nome de arquivo inválido.');
+    // Passados os 90 dias, a galeria não recebe fotos de novo: o registro antigo esconderia o arquivo novo.
+    const { count: apagadas } = await banco.from('fotos').select('id', { count: 'exact', head: true }).eq('galeria_id', id).eq('chave_r2', '');
+    if (apagadas) return erro(res, 409, 'O prazo de guarda desta galeria acabou. Para novas fotos, crie outra galeria.');
     const links = await Promise.all((arquivos as string[]).map(async (a) => ({
       arquivo: a,
       previa: await linkEnvio(chaveFoto(id, 'p', a), 'image/jpeg'),
@@ -262,10 +282,10 @@ export default async function handler(req: any, res: any) {
       if (!emailConfigurado()) email = 'nao_configurado';
       else {
         try {
-          const capa = g.capa_foto_id ? await banco.from('fotos').select('arquivo').eq('id', g.capa_foto_id).single() : null;
+          const capa = g.capa_foto_id ? await banco.from('fotos').select('arquivo, chave_r2').eq('id', g.capa_foto_id).single() : null;
           await enviarEmailGaleria({
             para: g.cliente_email, nome: g.cliente_nome, titulo: g.titulo, link, codigo, prazo: g.prazo,
-            capa: capa?.data ? await linkLeitura(chaveFoto(id, 'm', capa.data.arquivo), 7 * 24 * 3600) : null,
+            capa: capa?.data && !fotoApagada(capa.data) ? await linkLeitura(chaveFoto(id, 'm', capa.data.arquivo), 7 * 24 * 3600) : null,
           });
           await banco.from('galerias').update({ email_enviado_em: new Date().toISOString() }).eq('id', id);
           email = 'enviado';
@@ -296,7 +316,8 @@ export default async function handler(req: any, res: any) {
     const { data: f } = await banco.from('fotos').select('id, galeria_id, arquivo').eq('id', String(corpo.foto_id || '')).single();
     if (!f) return erro(res, 404, 'Foto não encontrada.');
     await banco.from('fotos').delete().eq('id', f.id);
-    await apagarArquivos([chaveFoto(f.galeria_id, 'p', f.arquivo), chaveFoto(f.galeria_id, 'm', f.arquivo)]);
+    try { await apagarArquivos([chaveFoto(f.galeria_id, 'p', f.arquivo), chaveFoto(f.galeria_id, 'm', f.arquivo)]); }
+    catch (e: any) { console.error('[remover_foto] arquivo não removido', f.id, e.message); }
     return res.status(200).json({ ok: true });
   }
 

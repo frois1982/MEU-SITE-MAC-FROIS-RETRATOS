@@ -1,4 +1,5 @@
 {
+          "crons": [{ "path": "/api/limpeza", "schedule": "0 7 * * *" }],
           "redirects": [
                       { "source": "/admin", "destination": "/", "permanent": true },
                       { "source": "/ensaio-de-familia-na-praia-florianopolis", "destination": "/ensaio-de-familia-florianopolis#praias", "permanent": true },

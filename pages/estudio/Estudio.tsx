@@ -6,6 +6,7 @@ import { api, botao, botaoLinha, campo, linkEstavel, linkWhats } from './comum';
 import { Cabecalho, Cartoes, FundoVivo, Mini, simples } from './Painel';
 import { Clientes } from './Clientes';
 import { EditarPrazo, AtalhosPrazo, PrazoEntrega } from './Prazo';
+import { EntregaPainel } from './EntregaPainel';
 import { Enviada } from './Enviada';
 import { Selecionadas, TodasAsFotos } from './Fotos';
 import './estudio.css';
@@ -442,6 +443,10 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
       {/* Selecionadas em destaque, acima da galeria completa */}
       <Selecionadas fotos={escolhidas} contratadas={g.fotos_contratadas} fechada={['selecao_finalizada', 'entregue'].includes(g.status)} numeros={numeros}
         copiado={copiado === 'lr'} onCopiar={() => copiar(numeros.join(' '), 'lr')} onReabrir={() => mudar({ status: 'enviada' })} />
+
+      {g.status !== 'rascunho' && (
+        <EntregaPainel key={`entrega-${id}`} id={id} cliente={g.cliente_nome} status={g.status} whatsappCliente={g.cliente_whatsapp} linkCliente={linkCliente} onMudou={carregar} />
+      )}
 
       <TodasAsFotos key={id} fotos={d.fotos} selecionadas={d.selecionadas} capaId={g.capa_foto_id} podeRemover={g.status !== 'selecao_finalizada'}
         envio={['rascunho', 'enviada'].includes(g.status) ? <Envio id={id} onFim={carregar} /> : undefined}

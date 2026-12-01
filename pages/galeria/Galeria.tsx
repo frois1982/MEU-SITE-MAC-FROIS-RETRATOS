@@ -9,10 +9,15 @@ import { codigoPedido, ehImpresso } from '../../lib/pedido';
 import type { OpcaoCartao } from '../../lib/cartao';
 import { PagamentoAsaas } from './PagamentoAsaas';
 import { Obrigado } from './Obrigado';
+import { montarEntrega, type EntregaDaApi } from '../entrega/tipos';
 import { Despedida } from './Despedida';
 import { trilha } from './trilha';
 import { Produtos, Carrinho } from './Produtos';
 import './galeria.css';
+
+// A exposição final só é baixada quando há fotos entregues.
+const Exposicao = React.lazy(() => import('../entrega/Entrega').then((m) => ({ default: m.Exposicao })));
+const Encerrada = React.lazy(() => import('../entrega/Entrega').then((m) => ({ default: m.Encerrada })));
 
 type Etapa = 'abertura' | 'escolha' | 'produtos' | 'pedido' | 'despedida' | 'confirmado';
 
@@ -416,6 +421,7 @@ export const Galeria: React.FC = () => {
   const [itensFinais, setItensFinais] = useState<ItemPedido[] | null>(null);
   const [aprovado, setAprovado] = useState(false);
   const [pendente, setPendente] = useState({ codigo: '', total: 0 });
+  const [entrega, setEntrega] = useState<EntregaDaApi | { encerrada: true } | null>(null);
 
   const carregar = useCallback(async () => {
     if (slug === 'demo') { g = DADOS_DEMO; FOTOS = FOTOS_DEMO; setEstado('pronta'); return; }
@@ -428,6 +434,7 @@ export const Galeria: React.FC = () => {
       const capa = FOTOS.findIndex((f) => f.id === j.galeria.capa);
       if (capa > 0) FOTOS = [FOTOS[capa], ...FOTOS.slice(0, capa), ...FOTOS.slice(capa + 1)];
       setEscolhidas(j.selecionadas);
+      setEntrega(j.entrega ?? null);
       setEstado('pronta');
     } catch (e: any) {
       // Link mágico (vindo do e-mail ou do WhatsApp): ...?acesso=SENHA entra direto, sem digitar.
@@ -478,6 +485,16 @@ export const Galeria: React.FC = () => {
   if (estado === 'nao_encontrada') return <div className="gal"><Aviso titulo="Galeria não encontrada" texto="Confira se o link está completo. Se ele veio de uma mensagem, tente abrir de novo ou fale comigo." /></div>;
   if (estado === 'erro') return <div className="gal"><Aviso titulo="Não foi possível abrir" texto="Houve uma falha de conexão. Atualize a página em alguns instantes." /></div>;
   const capa = FOTOS[0];
+  // Fotos tratadas entregues: o mesmo link do cliente vira a exposição (ou o aviso de encerrada).
+  if (entrega) {
+    return (
+      <React.Suspense fallback={<div className="gal grid place-items-center"><p className="gal-caps text-zinc-600">Preparando a sua exposição…</p></div>}>
+        {entrega.encerrada || !entrega.fotos.length
+          ? <main className="gal ent"><Encerrada fundo={capa?.grande} /></main>
+          : <Exposicao d={montarEntrega(entrega, g.cliente, g.titulo)} />}
+      </React.Suspense>
+    );
+  }
   // Quem reabre o link depois de enviar a seleção vê a mesma tela de obrigado, com a foto.
   if (g.bloqueada && etapa !== 'confirmado') {
     return (

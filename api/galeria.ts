@@ -6,6 +6,7 @@ import { avisarSelecao } from '../servidor/avisos.js';
 import { opcoesCartao, documentoValido } from '../lib/cartao.js';
 import { asaasConfigurado, taxasCartao, criarCobranca, cancelarCobranca, qrPix } from '../servidor/asaas.js';
 import { sincronizarCobranca, descartarCobranca } from '../servidor/pagamentos.js';
+import { entregaDoCliente, fotoApagada } from '../servidor/entregas.js';
 
 export const config = { runtime: 'nodejs' };
 
@@ -35,9 +36,9 @@ export default async function handler(req: any, res: any) {
   // ——— Prévia do link (WhatsApp, Instagram, e-mail): foto de capa + nome, sem precisar de senha ———
   if (acao === 'capa') {
     const { data: f } = g.capa_foto_id
-      ? await banco.from('fotos').select('arquivo').eq('id', g.capa_foto_id).single()
-      : await banco.from('fotos').select('arquivo').eq('galeria_id', g.id).order('ordem').limit(1).single();
-    if (!f) return erro(res, 404, 'Sem capa.');
+      ? await banco.from('fotos').select('arquivo, chave_r2').eq('id', g.capa_foto_id).single()
+      : await banco.from('fotos').select('arquivo, chave_r2').eq('galeria_id', g.id).order('ordem').limit(1).single();
+    if (!f || fotoApagada(f)) return erro(res, 404, 'Sem capa.');
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.statusCode = 302;
     res.setHeader('Location', await linkLeitura(chaveFoto(g.id, 'm', f.arquivo), 24 * 3600));
@@ -90,18 +91,23 @@ export default async function handler(req: any, res: any) {
 
   if (acao === 'carregar') {
     const [{ data: fotos }, { data: sel }, { data: pagos }] = await Promise.all([
-      banco.from('fotos').select('id, arquivo, largura, altura, ordem').eq('galeria_id', g.id).order('ordem'),
+      banco.from('fotos').select('id, arquivo, chave_r2, largura, altura, ordem').eq('galeria_id', g.id).order('ordem'),
       banco.from('selecoes').select('foto_id').eq('galeria_id', g.id),
       bloqueada ? banco.from('pedidos').select('itens').eq('galeria_id', g.id).eq('status', 'pago') : Promise.resolve({ data: [] as any[] }),
     ]);
     // Para a tela de obrigado, quando o cliente reabre o link: ele pediu algum impresso?
     const impressos = (pagos || []).some((p: any) => (p.itens || []).some((i: any) => ehImpresso(String(i.nome))));
-    const lista = await Promise.all((fotos || []).map(async (f) => ({
+    const lista = await Promise.all((fotos || []).filter((f) => !fotoApagada(f)).map(async (f) => ({
       id: f.id, arquivo: f.arquivo, largura: f.largura, altura: f.altura,
       grande: await linkLeitura(chaveFoto(g.id, 'p', f.arquivo)),
       mini: await linkLeitura(chaveFoto(g.id, 'm', f.arquivo)),
     })));
+    // Fotos tratadas já entregues pelo site. Sem a tabela no banco, a consulta falha e vale a tela de obrigado.
+    const entrega = g.status === 'entregue'
+      ? await entregaDoCliente((await banco.from('entregas').select('*').eq('galeria_id', g.id).maybeSingle()).data, (chave) => linkLeitura(chave))
+      : null;
     return res.status(200).json({
+      entrega,
       galeria: {
         slug: g.slug, cliente: g.cliente_nome.split(' ')[0], titulo: g.titulo, data: g.data_sessao, prazo: g.prazo,
         fotosContratadas: g.fotos_contratadas, faixas: g.faixas, capa: g.capa_foto_id, status: g.status, bloqueada,

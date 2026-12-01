@@ -38,7 +38,10 @@ export const linkEnvio = (chave: string, tipo: string) =>
 export const apagarArquivos = async (chaves: string[]) => {
   for (let i = 0; i < chaves.length; i += 900) {
     const lote = chaves.slice(i, i + 900);
-    if (lote.length) await s3().send(new DeleteObjectsCommand({ Bucket: bucket(), Delete: { Objects: lote.map((Key) => ({ Key })) } }));
+    if (!lote.length) continue;
+    const r = await s3().send(new DeleteObjectsCommand({ Bucket: bucket(), Delete: { Objects: lote.map((Key) => ({ Key })) } }));
+    // O pedido dá certo mesmo quando algum arquivo não é apagado: a falha só aparece nesta lista.
+    if (r.Errors?.length) throw new Error(`${r.Errors.length} arquivo(s) não foram apagados do armazenamento (${r.Errors[0].Code}).`);
   }
 };
 
