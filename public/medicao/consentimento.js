@@ -16,7 +16,9 @@
   // Em 03/02/2027 o Retratos que Vendem passa a R$ 297: trocar aqui no mesmo dia.
   var CURSOS = {
     rqv: { nome: 'Retratos que Vendem', valor: 247, pixel: '1651178998366734' },
-    iluminacao: { nome: 'Iluminação Profissional', valor: 97, pixel: '1651178998366734' }
+    iluminacao: { nome: 'Iluminação Profissional', valor: 97, pixel: '1651178998366734' },
+    // Página da aula gratuita (lista de espera do Retratos que Vendem). Não é venda: valor 0.
+    lista: { nome: 'Lista de espera RQV', valor: 0, pixel: '1651178998366734' }
   };
 
   var SITE_OFICIAL = ['www.macfrois.com.br', 'macfrois.com.br'];
@@ -34,6 +36,12 @@
 
   // Registro do que foi (ou seria) enviado, para conferência.
   var registro = (window.medicaoFrois = { modo: real ? 'real' : 'simulado', eventos: [] });
+
+  // Evento de cadastro na lista de espera (só depois do aceite de cookies).
+  registro.lead = function () {
+    if (!curso || !medindo || escolha !== 'aceito') return;
+    enviar('trackSingle', 'Lead', { content_name: curso.nome, content_category: 'lista-de-espera', curso: 'rqv' });
+  };
 
   function lerEscolha() {
     try {
@@ -102,7 +110,7 @@
       window.fbq('init', curso.pixel);
     }
     enviar('trackSingle', 'PageView');
-    enviar('trackSingle', 'ViewContent', dados());
+    if (id !== 'lista') enviar('trackSingle', 'ViewContent', dados());
   }
 
   // Clique em qualquer botão que leva à Hotmart.

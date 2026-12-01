@@ -199,6 +199,7 @@ const SITE = "https://www.macfrois.com.br";
 const NOME_ORIGEM: Record<string, string> = {
   ebook: "E-book Imagem com Intenção",
   quiz: "Quiz dos Arquétipos",
+  "lista-rqv": "Lista de espera RQV (aula gratuita)",
 };
 
 function rotuloOrigem(origem: string): string {
@@ -262,6 +263,7 @@ export default async function handler(req: any, res: any) {
   if (!apiKey) return res.status(500).json({ error: "Configuração incompleta." });
 
   const origem = typeof req.body?.origem === "string" ? req.body.origem.replace(/[^a-z0-9-]/gi, "").slice(0, 40) : "";
+  if (origem === "lista-rqv" && req.body?.aceite !== true) return res.status(400).json({ error: "É preciso aceitar para receber a aula." });
   const quiz = req.body?.quiz;
   const qp = Number.isInteger(quiz?.p) && quiz.p >= 0 && quiz.p < 12 ? quiz.p : -1;
   const qs = Number.isInteger(quiz?.s) && quiz.s >= 0 && quiz.s < 12 ? quiz.s : -1;
@@ -270,7 +272,8 @@ export default async function handler(req: any, res: any) {
 
   // Todo cadastro entra na lista #7 (dispara a Sequência Newsletter). Quem baixa o e-book também entra na lista #3,
   // que dispara a automação "Welcome message" ("Seu e-book chegou").
-  const listIds = origem === "ebook" ? [7, 3] : [7];
+  // Lista de espera do Retratos que Vendem: lista #7 e lista #10 (dispara a confirmação da aula gratuita).
+  const listIds = origem === "ebook" ? [7, 3] : origem === "lista-rqv" ? [7, 10] : [7];
 
   try {
     const resp = await fetch("https://api.brevo.com/v3/contacts", {
