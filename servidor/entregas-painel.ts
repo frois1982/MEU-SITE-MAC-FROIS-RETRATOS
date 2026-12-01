@@ -347,7 +347,10 @@ export const aoApagarGaleria = async (galeriaId: string, s: Servicos) => {
   if (!linha) return [];
   if (linha.status === 'liberada') {
     try { await (s.drive ?? pedirDrive)('encerrar', { pasta: linha.pasta_id }); }
-    catch (e: any) { throw new Recusa(502, `Não consegui fechar a entrega no Drive. ${e.message}`); }
+    catch (e: any) {
+      // Pasta já na lixeira (ou que não existe mais): não há o que fechar no Drive, e a galeria pode ser apagada.
+      if (!/lixeira|n[ãa]o encontr|not found|n[ãa]o existe/i.test(String(e.message))) throw new Recusa(502, `Não consegui fechar a entrega no Drive. ${e.message}`);
+    }
   }
   return chavesDaEntrega(galeriaId, linha.arquivos || []);
 };

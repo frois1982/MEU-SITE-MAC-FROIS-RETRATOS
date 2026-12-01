@@ -159,6 +159,12 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     assert.equal((await painel.aoApagarGaleria('g1', c.s)).length, 4); assert.equal(c.pasta.acesso, 'PRIVATE'); assert.deepEqual(c.m.apagados, []);
   });
 
+  await caso('pasta do Drive já na lixeira: não impede apagar a galeria', async () => {
+    const c = cenario(); await c.fazer('entrega_pasta', { pasta_id: PASTA }); await c.previas(['f1', 'f2']); await c.fazer('entrega_liberar', { dias: 15 });
+    const r = await painel.aoApagarGaleria('g1', { ...c.s, drive: async () => { throw new Error('A pasta está na lixeira: Mac Frois Testes'); } });
+    assert.equal(r.length, 4);
+  });
+
   await caso('antes de criar a tabela no banco: o painel avisa e apagar galeria continua funcionando', async () => {
     const c = cenario({ semTabela: true });
     assert.equal((await c.fazer('entrega_ver')).faltaBanco, true);
