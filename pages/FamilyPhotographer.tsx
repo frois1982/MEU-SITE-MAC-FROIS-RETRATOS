@@ -105,7 +105,7 @@ export const FamilyPhotographer: React.FC = () => {
               )}
               <h3 className="font-serif text-2xl mb-1">{p.nome}</h3>
               <p className="text-[#6B5648] text-sm italic mb-5">{p.frase}</p>
-              <p className={`${C.terra} text-3xl font-serif mb-6`}>{p.precoRotulo}</p>
+              <p className={`${C.terra} text-3xl font-serif mb-6`}>{p.precoRotulo.replace('R$ ', 'R$ ')}</p>
               <ul className="space-y-3 mb-8 flex-1">
                 {p.itens.map((i) => (
                   <li key={i} className="flex items-start text-sm text-[#4a382e]">

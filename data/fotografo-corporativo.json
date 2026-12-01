@@ -3,6 +3,41 @@
   "description": "Retratos corporativos e fotografia de autoridade em Florianópolis. Estúdio no Estreito, direção de pose e Método Frois. Pacotes a partir de R$ 890.",
   "h1": "Fotógrafo corporativo em Florianópolis",
   "intro": "Retratos que posicionam executivos, advogados, médicos, empresários e mentores como referência no que fazem. Sessão dirigida, no estúdio ou no seu local de trabalho, com orientação de figurino e entrega em alta resolução.",
+  "pacotes": [
+    {
+      "nome": "Presença",
+      "frase": "O retrato essencial para perfis e site.",
+      "rotulo": "A partir de R$ 890",
+      "destaque": false,
+      "itens": [
+        "Sessão de 1 hora",
+        "10 fotos tratadas, em alta resolução e versão web"
+      ]
+    },
+    {
+      "nome": "Autoridade",
+      "frase": "Para quem quer variedade de cenas e figurinos.",
+      "rotulo": "Sob consulta",
+      "destaque": true,
+      "itens": [
+        "Sessão de 2 horas",
+        "25 fotos tratadas, em alta resolução e versão web",
+        "Orientação de figurino"
+      ]
+    },
+    {
+      "nome": "Liderança",
+      "frase": "Posicionamento de imagem completo.",
+      "rotulo": "Sob consulta",
+      "destaque": false,
+      "itens": [
+        "Conversa prévia de 30 minutos",
+        "Sessão de 3 horas",
+        "40 fotos tratadas",
+        "Dossiê de imagem e clipe"
+      ]
+    }
+  ],
   "faq": [
     {
       "q": "Quanto custa uma sessão de fotografia corporativa em Florianópolis?",

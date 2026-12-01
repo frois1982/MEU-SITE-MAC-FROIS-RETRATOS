@@ -35,6 +35,8 @@ const DEPOIMENTOS = [
 ];
 const WHATSAPP = 'https://wa.me/5548996231894?text=' +
   encodeURIComponent('Olá Mac, vi a página de fotógrafo corporativo em Florianópolis e gostaria de saber mais sobre a sessão.');
+const waPacote = (nome: string) => 'https://wa.me/5548996231894?text=' +
+  encodeURIComponent(`Olá Mac, vi a página de fotógrafo corporativo em Florianópolis e gostaria de saber mais sobre o pacote ${nome}.`);
 
 export const CorporatePhotographer: React.FC = () => {
   useEffect(() => {
@@ -174,28 +176,38 @@ export const CorporatePhotographer: React.FC = () => {
       </section>
 
       {/* Investimento */}
-      <section className="max-w-3xl mx-auto px-6 pb-20">
-        <div className="bg-zinc-900 border border-gold-600/40 p-10 text-center">
-          <p className="text-zinc-500 text-xs tracking-widest uppercase mb-2">Fotografia corporativa · a partir de</p>
-          <p className="text-white text-4xl font-serif mb-6">R$ 890</p>
-          <ul className="inline-block text-left space-y-3 mb-8">
-            {['Sessão de 1 a 3 horas, no estúdio ou em locação',
-              '10 a 40 fotos tratadas, conforme o pacote',
-              'Alta resolução + versão web otimizada',
-              'Orientações de figurino e estratégia'].map((f) => (
-              <li key={f} className="flex items-start text-zinc-300 text-sm">
-                <Check size={14} className="text-gold-500 mr-3 shrink-0 mt-1" />{f}
-              </li>
-            ))}
-          </ul>
-          <p className="text-zinc-500 text-xs mb-6">
-            Para uma imersão completa, conheça os <Link to="/servicos" className="text-gold-500 hover:underline">Projetos Estratégicos de Imagem</Link> (investimento sob consulta).
-          </p>
-          <a href={WHATSAPP} target="_blank" rel="noopener noreferrer"
-             className="inline-block px-8 py-4 bg-gold-600 text-black text-xs tracking-[0.3em] uppercase font-semibold hover:bg-gold-500 transition-all">
-            Solicitar proposta
-          </a>
+      <section id="pacotes" className="max-w-6xl mx-auto px-6 pb-20 scroll-mt-24">
+        <p className="text-gold-500 text-xs tracking-[0.4em] uppercase mb-3 text-center">Pacotes</p>
+        <h2 className="text-white text-2xl md:text-3xl font-serif mb-10 text-center">Pacotes de fotografia corporativa</h2>
+        <div className="grid md:grid-cols-3 gap-5 items-stretch">
+          {page.pacotes.map((p) => (
+            <article key={p.nome} className={`relative bg-zinc-900 p-8 flex flex-col border ${p.destaque ? 'border-gold-600' : 'border-zinc-800'}`}>
+              {p.destaque && (
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gold-600 text-black text-[10px] tracking-[0.3em] uppercase px-4 py-1">Recomendado</span>
+              )}
+              <h3 className="text-white font-serif text-2xl mb-1">{p.nome}</h3>
+              <p className="text-zinc-500 text-sm italic mb-5">{p.frase}</p>
+              <p className="text-gold-500 text-3xl font-serif mb-6">{p.rotulo.replace('R$ ', 'R$ ')}</p>
+              <ul className="space-y-3 mb-8 flex-1">
+                {p.itens.map((i) => (
+                  <li key={i} className="flex items-start text-zinc-300 text-sm">
+                    <Check size={14} className="text-gold-500 mr-3 shrink-0 mt-1" />{i}
+                  </li>
+                ))}
+              </ul>
+              <a href={waPacote(p.nome)} target="_blank" rel="noopener noreferrer"
+                 className={`text-center px-6 py-3 text-xs tracking-[0.3em] uppercase font-semibold transition-all ${p.destaque ? 'bg-gold-600 text-black hover:bg-gold-500' : 'border border-gold-600 text-gold-500 hover:bg-gold-600 hover:text-black'}`}>
+                Quero o {p.nome}
+              </a>
+            </article>
+          ))}
         </div>
+        <p className="max-w-3xl mx-auto mt-10 text-zinc-500 text-xs text-center leading-relaxed">
+          Em todos os pacotes: sessão no estúdio ou em locação, alta resolução + versão web otimizada e orientações de figurino e estratégia.
+        </p>
+        <p className="mt-3 text-zinc-500 text-xs text-center">
+          Para uma imersão completa, conheça os <Link to="/servicos" className="text-gold-500 hover:underline">Projetos Estratégicos de Imagem</Link> (investimento sob consulta).
+        </p>
       </section>
 
       {/* Leia também */}

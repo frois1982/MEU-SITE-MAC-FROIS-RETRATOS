@@ -134,7 +134,7 @@ export const LandingPage: React.FC<{ page: PaginaData }> = ({ page }) => {
               {p.destaque && <span className={`absolute -top-3 left-1/2 -translate-x-1/2 text-[10px] tracking-[0.3em] uppercase px-4 py-1 ${c.badge}`}>Recomendado</span>}
               <h3 className="font-serif text-2xl mb-1">{p.nome}</h3>
               <p className={`${c.muted} text-sm italic mb-5`}>{p.frase}</p>
-              <p className={`${c.price} text-3xl font-serif mb-6`}>{p.rotulo}</p>
+              <p className={`${c.price} text-3xl font-serif mb-6`}>{p.rotulo.replace('R$ ', 'R$ ')}</p>
               <ul className="space-y-3 mb-8 flex-1">
                 {p.itens.map((i) => (
                   <li key={i} className={`flex items-start text-sm ${c.cardBody}`}>
