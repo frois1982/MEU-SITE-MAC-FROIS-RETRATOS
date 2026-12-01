@@ -10,7 +10,7 @@ export type Secao = { h2: string; paragrafos?: string[]; lista?: string[] };
 export type Praia = { id: string; nome: string; h: string; p: string[]; link?: string };
 export type PaginaData = {
   rota: string; tema: 'warm' | 'mono' | 'dark'; title: string; description: string; kicker: string; h1: string; intro: string;
-  whatsapp: string; pagina: string; galeriaLegenda?: string; galeria: { src: string; alt: string }[]; secoes: Secao[]; praias?: Praia[];
+  whatsapp: string; pagina: string; galeriaLegenda?: string; galeria: { src: string; alt: string; larga?: boolean }[]; secoes: Secao[]; praias?: Praia[];
   pacotesTitulo: string; pacotesSub: string; pacotes: Pacote[]; extras: string[];
   links: { to: string; label: string }[]; faq: { q: string; a: string }[];
 };
@@ -74,11 +74,20 @@ export const LandingPage: React.FC<{ page: PaginaData }> = ({ page }) => {
 
       {page.galeria.length > 0 && (
         <section className="max-w-6xl mx-auto px-6 pb-20">
-          <div className={`grid gap-3 ${page.galeria.length === 2 ? 'grid-cols-2 max-w-3xl mx-auto' : 'grid-cols-2 md:grid-cols-3'}`}>
-            {page.galeria.map((g) => (
-              <img key={g.src} src={g.src} alt={g.alt} loading="lazy" className={`w-full aspect-[4/5] object-cover ${c.img}`} />
-            ))}
-          </div>
+          {/* galeria com fotos deitadas ("larga"): cada foto mantém a própria proporção, sem cortar ninguém */}
+          {page.galeria.some((g) => g.larga) ? (
+            <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+              {page.galeria.map((g) => (
+                <img key={g.src} src={g.src} alt={g.alt} loading="lazy" className={`w-full object-cover ${g.larga ? 'col-span-2 aspect-[3/2]' : 'aspect-[2/3]'} ${c.img}`} />
+              ))}
+            </div>
+          ) : (
+            <div className={`grid gap-3 ${page.galeria.length === 2 ? 'grid-cols-2 max-w-3xl mx-auto' : 'grid-cols-2 md:grid-cols-3'}`}>
+              {page.galeria.map((g) => (
+                <img key={g.src} src={g.src} alt={g.alt} loading="lazy" className={`w-full aspect-[4/5] object-cover ${c.img}`} />
+              ))}
+            </div>
+          )}
           {page.galeriaLegenda && <p className={`${c.muted} text-xs text-center mt-3`}>{page.galeriaLegenda}</p>}
         </section>
       )}
