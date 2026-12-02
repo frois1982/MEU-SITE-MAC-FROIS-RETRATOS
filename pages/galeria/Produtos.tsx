@@ -311,6 +311,11 @@ export const Produtos: React.FC<{
         <p className="mt-6 max-w-md mx-auto text-center text-sm text-zinc-400 font-light leading-relaxed">Capa em couro legítimo com o nome marcado a fogo. Diagramado por mim com as suas fotos: o que você vê aqui é um exemplo, e você aprova o layout antes da impressão.</p>
       )}
 
+      <div className="mt-8 max-w-md mx-auto text-center border-t border-zinc-800 pt-6">
+        <p className="text-sm text-zinc-300 font-light leading-relaxed">Sua parede pede um tamanho maior, mais quadros ou outro projeto? Os valores acima valem para as opções desta página. Encomendas personalizadas eu orço com você.</p>
+        <a href={`https://wa.me/5548996231894?text=${encodeURIComponent('Olá Mac, quero um orçamento de quadros personalizados, fora das opções da galeria.')}`} target="_blank" rel="noopener noreferrer" className="inline-block mt-3 text-xs uppercase tracking-[0.18em] text-[#f0cf86] underline underline-offset-4 py-2">Falar com o Mac</a>
+      </div>
+
       <div className="fixed bottom-0 inset-x-0 z-40 barra">
         <div className="max-w-6xl mx-auto px-4 md:px-8 py-4 flex items-center justify-between gap-4">
           <div className="min-w-0">
