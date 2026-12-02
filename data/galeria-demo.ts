@@ -48,11 +48,11 @@ export const DADOS_DEMO: DadosGaleria = {
   fotosContratadas: GALERIA_DEMO.fotosContratadas, faixas: GALERIA_DEMO.faixas, real: false,
 };
 
-// Produtos para levar para casa. Preços de exemplo: o Mac define os valores reais.
+// Produtos para levar para casa. Preços definidos pelo Mac em 02/12/2026.
 export const QUADRO_TAMANHOS: ProdutoOpcao[] = [
-  { id: 'q30', nome: '30 × 45 cm', detalhe: 'Ideal para escritório e mesa de apoio', preco: 390 },
-  { id: 'q50', nome: '50 × 75 cm', detalhe: 'O mais escolhido para sala e consultório', preco: 690 },
-  { id: 'q70', nome: '70 × 105 cm', detalhe: 'Peça de destaque, presença de galeria', preco: 1190 },
+  { id: 'q30', nome: '30 × 45 cm', detalhe: 'Ideal para escritório e mesa de apoio', preco: 290 },
+  { id: 'q50', nome: '50 × 75 cm', detalhe: 'O mais escolhido para sala e consultório', preco: 590 },
+  { id: 'q70', nome: '70 × 105 cm', detalhe: 'Peça de destaque, presença de galeria', preco: 1090 },
 ];
 
 export const QUADRO_ACABAMENTOS = [
