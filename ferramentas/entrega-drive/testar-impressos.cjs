@@ -53,10 +53,10 @@ const HORA = 3_600_000, agora = Date.parse('2026-12-10T12:00:00Z');
 const iso = (ms) => new Date(ms).toISOString();
 
 // ——— Prazos e preço ———
-caso('prazos de produção: quadro 15, mini-quadros 15, álbum 45; o resto não tem prazo', async () => {
+caso('prazos de produção: quadro 25, mini-quadros 25, álbum 30; o resto não tem prazo', async () => {
   const { prazoDoItem } = await compilar('lib/producao.ts');
-  assert.equal(prazoDoItem('Quadro 50 × 75 cm'), 15); assert.equal(prazoDoItem('Trio de mini-quadros'), 15);
-  assert.equal(prazoDoItem('Parede de mini-quadros'), 15); assert.equal(prazoDoItem('Álbum Assinatura'), 45);
+  assert.equal(prazoDoItem('Quadro 50 × 75 cm'), 25); assert.equal(prazoDoItem('Trio de mini-quadros'), 25);
+  assert.equal(prazoDoItem('Parede de mini-quadros'), 25); assert.equal(prazoDoItem('Álbum Assinatura'), 30);
   assert.equal(prazoDoItem('Pacote 10 fotos'), null); assert.equal(prazoDoItem('3 fotos extras'), null);
 });
 caso('pedido só de impressos: sem pacote e sem fotos extras', async () => {
@@ -68,6 +68,19 @@ caso('pedido só de impressos: sem pacote e sem fotos extras', async () => {
   assert.ok(!so.itens.some((i) => /Pacote|extra/.test(i.nome)), JSON.stringify(so.itens)); assert.equal(so.itens.length, 2);
   assert.equal(so.total, so.itens.reduce((s, i) => s + i.valor, 0)); assert.ok(so.total > 0);
   assert.equal(calcularPedido(12, 5, faixas, {}, true).itens.length, 0);
+});
+
+caso('detalhe do pedido: horizontal, moldura, fotos e nome da capa chegam inteiros (e sem símbolos estranhos)', async () => {
+  const { calcularPedido } = await compilar('servidor/precos.ts');
+  const { itens } = calcularPedido(5, 5, [{ de: 1, ate: 99, preco: 1 }], {
+    quadro: { tamanho: 'q70', acabamento: 'nogueira', orientacao: 'h', foto: 'MAC_1234 (2).jpg' },
+    mini: 'mini3', miniAcabamento: 'prata', miniFotos: ['a-1.jpg', 'b-2.jpg', 'c<3>.jpg'],
+    album: true, albumCapa: { nome: 'João & Ana\nSouza', comFoto: false },
+  }, true);
+  assert.equal(itens[0].nome, 'Quadro 105 × 70 cm');
+  assert.equal(itens[0].detalhe, 'Moldura nogueira · horizontal · foto MAC_1234 (2).jpg');
+  assert.ok(itens[1].detalhe.endsWith('moldura prata · fotos a-1.jpg, b-2.jpg, c3.jpg'), itens[1].detalhe);
+  assert.ok(itens[2].detalhe.endsWith('nome na capa: João & AnaSouza · capa só com o nome'), itens[2].detalhe);
 });
 
 // ——— API da galeria do cliente ———
@@ -133,7 +146,7 @@ caso('pagamento aprovado: um e-mail ao cliente com os prazos e um aviso ao estú
     assert.equal(g.banco.tabelas.galerias[0].status, 'entregue'); assert.equal(g.banco.tabelas.pedidos[0].status, 'pago');
     const [cliente, estudio] = enviados;
     assert.equal(enviados.length, 2); assert.equal(cliente.to[0].email, 'cli@teste.invalid'); assert.equal(estudio.to[0].email, 'estudio@teste.invalid');
-    assert.ok(cliente.textContent.includes('produção em até 15 dias') && cliente.textContent.includes('produção em até 45 dias'), cliente.textContent);
+    assert.ok(cliente.textContent.includes('produção em até 25 dias') && cliente.textContent.includes('produção em até 30 dias'), cliente.textContent);
     assert.ok(cliente.htmlContent.includes('ZZ-IMP')); assert.ok(estudio.subject.includes('pagou quadros'));
     // A tela e o aviso do Asaas chegam juntos: a segunda chamada vê o pedido já pago e não manda de novo.
     assert.equal(await sincronizarCobranca({ ...pedido }), true); assert.equal(enviados.length, 2);

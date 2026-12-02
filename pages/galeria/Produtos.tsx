@@ -1,304 +1,30 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Plus, Frame, Grid3x3, BookOpen, RotateCcw, Repeat } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import {
-  FotoGaleria, brl, QUADRO_TAMANHOS, QUADRO_ACABAMENTOS, MINI_QUADROS, ALBUM,
+  FotoGaleria, Carrinho, brl, QUADRO_TAMANHOS, QUADRO_ACABAMENTOS, MINI_QUADROS, ALBUM,
 } from '../../data/galeria-demo';
+import { prazoDoItem } from '../../lib/producao';
+import { criarPalco, LAMINAS, type Palco, type Produto, type Cena } from './palco';
+import './vitrine.css';
 
-export type Carrinho = {
-  quadro?: { tamanho: string; acabamento: string };
-  mini?: string;
-  album?: boolean;
-};
+export type { Carrinho };
 
-const reduzido = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/* ——— Giro por arraste (mouse ou dedo) ———
-   Arrastar na horizontal gira em volta do eixo vertical sem limite: dá para ver o verso.
-   Enquanto ninguém mexe, a peça balança de leve. */
-type Giro = { x: number; y: number };
-
-const useGiro = (inicial: Giro, limiteY = Infinity) => {
-  const [giro, setGiroState] = useState<Giro>(inicial);
-  const [animando, setAnimando] = useState(false);
-  const mexeu = useRef(false);
-  const arraste = useRef<{ px: number; py: number; g: Giro; moveu: boolean } | null>(null);
-  const ultimoFoiArraste = useRef(false);
-  const giroRef = useRef(giro);
-  const setGiro = (g: Giro) => { giroRef.current = g; setGiroState(g); };
-
-  useEffect(() => {
-    if (reduzido()) return;
-    let raf = 0; const t0 = performance.now();
-    const loop = (t: number) => {
-      if (!mexeu.current) {
-        const s = (t - t0) / 1000;
-        setGiro({ x: inicial.x + Math.sin(s * 0.6) * 2, y: inicial.y + Math.sin(s * 0.4) * 9 });
-        raf = requestAnimationFrame(loop);
-      }
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const limitarY = (y: number) => Math.max(-limiteY, Math.min(limiteY, y));
-
-  const handlers = {
-    onPointerDown: (e: React.PointerEvent) => {
-      if ((e.target as HTMLElement).closest('button')) return; // botões da cena continuam clicáveis
-      mexeu.current = true; setAnimando(false); ultimoFoiArraste.current = false;
-      arraste.current = { px: e.clientX, py: e.clientY, g: giroRef.current, moveu: false };
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    },
-    onPointerMove: (e: React.PointerEvent) => {
-      const a = arraste.current;
-      if (!a) return;
-      const dx = e.clientX - a.px, dy = e.clientY - a.py;
-      if (Math.abs(dx) + Math.abs(dy) > 4) a.moveu = true;
-      setGiro({ x: Math.max(-55, Math.min(55, a.g.x - dy * 0.35)), y: limitarY(a.g.y + dx * 0.6) });
-    },
-    onPointerUp: () => { ultimoFoiArraste.current = !!arraste.current?.moveu; arraste.current = null; },
-    onPointerCancel: () => { arraste.current = null; },
-  };
-
-  /** O último gesto foi um arraste (e não um clique)? Usado pelo álbum para não folhear ao girar. */
-  const foiArraste = () => ultimoFoiArraste.current;
-
-  const irPara = (g: Giro) => { mexeu.current = true; setAnimando(true); setGiro(g); setTimeout(() => setAnimando(false), 1300); };
-  const mostrandoVerso = () => { const y = ((giroRef.current.y % 360) + 360) % 360; return y > 90 && y < 270; };
-
-  return { giro, handlers, animando, irPara, mostrandoVerso, foiArraste };
-};
-
-const transicaoGiro = (animando: boolean) => (animando ? 'transform 1.2s cubic-bezier(.3,.7,.2,1)' : 'transform .08s linear');
-
-const BotoesGiro: React.FC<{ verso: boolean; onVirar: () => void; onFrente: () => void }> = ({ verso, onVirar, onFrente }) => (
-  <div className="absolute top-3 right-3 z-[5] flex gap-2">
-    <button onClick={onVirar} className="inline-flex items-center gap-2 px-3 py-2 text-[9px] uppercase tracking-[0.25em] bg-black/50 backdrop-blur border border-white/10 text-zinc-300 hover:text-white">
-      <Repeat size={12} /> {verso ? 'Ver a frente' : 'Ver o verso'}
-    </button>
-    <button onClick={onFrente} aria-label="Voltar à posição inicial" className="w-8 h-8 grid place-items-center bg-black/50 backdrop-blur border border-white/10 text-zinc-300 hover:text-white">
-      <RotateCcw size={12} />
-    </button>
-  </div>
-);
-
-/* ——— Quadro em 3D na parede ——— */
-const ALTURA_POR_TAMANHO: Record<string, number> = { q30: 42, q50: 54, q70: 66 }; // % da altura da parede (o sofá fica abaixo de 70%)
-const PROFUNDIDADE = 16;
-
-// Verso do quadro: fundo kraft, cantoneiras, arame para pendurar e etiqueta de autenticidade.
-const VersoQuadro: React.FC<{ tamanho: string }> = ({ tamanho }) => (
-  <div className="absolute inset-0 verso-kraft">
-    {[['3%', '3%'], ['3%', 'auto'], ['auto', '3%'], ['auto', 'auto']].map(([t, l], i) => (
-      <span key={i} className="absolute w-[9%] aspect-square rounded-full bg-[#3a3027] opacity-80"
-        style={{ top: t === 'auto' ? undefined : t, bottom: t === 'auto' ? '3%' : undefined, left: l === 'auto' ? undefined : l, right: l === 'auto' ? '3%' : undefined }} />
-    ))}
-    <svg className="absolute left-[12%] right-[12%] top-[14%] w-[76%]" viewBox="0 0 100 30" aria-hidden="true">
-      <circle cx="4" cy="22" r="2.4" fill="#8d8a84" /><circle cx="96" cy="22" r="2.4" fill="#8d8a84" />
-      <path d="M4 22 Q50 2 96 22" stroke="#b9b6ae" strokeWidth=".9" fill="none" />
-    </svg>
-    <div className="absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 w-[64%] bg-[#f6f2e8] px-[6%] py-[7%] text-center shadow-md">
-      <p className="tracking-[0.3em] text-[#7a5f2f] font-semibold" style={{ fontSize: '6cqw' }}>MAC FROIS</p>
-      <p className="text-zinc-600 mt-[3%] leading-snug" style={{ fontSize: '4.2cqw' }}>Retrato fine art<br />Papel algodão 308 g<br />{QUADRO_TAMANHOS.find((t) => t.id === tamanho)?.nome}</p>
-      <div className="h-px bg-zinc-300 my-[6%]" />
-      <p className="text-zinc-500 italic leading-snug" style={{ fontSize: '3.8cqw' }}>Certificado de autenticidade nº 0427</p>
-    </div>
-  </div>
-);
-
-const Quadro3D: React.FC<{ foto: FotoGaleria; tamanho: string; acabamento: string }> = ({ foto, tamanho, acabamento }) => {
-  const { giro, handlers, animando, irPara, mostrandoVerso } = useGiro({ x: 4, y: -14 });
-  const acab = QUADRO_ACABAMENTOS.find((a) => a.id === acabamento) ?? QUADRO_ACABAMENTOS[0];
-  const lado = { background: `linear-gradient(to right, ${acab.borda}, ${acab.cor})` };
-  const verso = mostrandoVerso();
-
-  return (
-    <div className="parede w-full aspect-[4/3] md:aspect-[16/9] select-none touch-none cursor-grab active:cursor-grabbing" {...handlers}>
-      <div className="luz" />
-      <BotoesGiro verso={verso} onVirar={() => irPara({ x: 6, y: giro.y + 180 })} onFrente={() => irPara({ x: 4, y: -14 })} />
-      <div className="absolute inset-x-0 flex justify-center pointer-events-none" style={{ top: '9%', height: '88%', perspective: 1400 }}>
-        <div
-          className="quadro-3d"
-          style={{
-            height: `${ALTURA_POR_TAMANHO[tamanho] ?? 54}%`,
-            aspectRatio: '2 / 3',
-            transform: `translateZ(${-PROFUNDIDADE / 2}px) rotateX(${giro.x}deg) rotateY(${giro.y}deg)`,
-            transition: `height .7s cubic-bezier(.2,.7,.2,1), ${transicaoGiro(animando)}`,
-          }}
-        >
-          {/* laterais: a moldura tem profundidade real */}
-          <div className="quadro-lado" style={{ ...lado, width: PROFUNDIDADE, height: '100%', left: '100%', top: 0, transformOrigin: 'left center', transform: 'rotateY(90deg)' }} />
-          <div className="quadro-lado" style={{ ...lado, width: PROFUNDIDADE, height: '100%', left: -PROFUNDIDADE, top: 0, transformOrigin: 'right center', transform: 'rotateY(-90deg)' }} />
-          <div className="quadro-lado" style={{ background: acab.borda, height: PROFUNDIDADE, width: '100%', top: '100%', left: 0, transformOrigin: 'top center', transform: 'rotateX(-90deg)' }} />
-          <div className="quadro-lado" style={{ background: acab.cor, height: PROFUNDIDADE, width: '100%', top: -PROFUNDIDADE, left: 0, transformOrigin: 'bottom center', transform: 'rotateX(90deg)' }} />
-          {/* verso */}
-          <div className="quadro-face face-oculta" style={{ background: acab.borda, transform: `translateZ(${-PROFUNDIDADE}px) rotateY(180deg)`, boxShadow: 'none' }}>
-            <div className="absolute" style={{ inset: '3.5%' }}><VersoQuadro tamanho={tamanho} /></div>
-          </div>
-          {/* frente */}
-          <div className="quadro-face face-oculta" style={{ background: acab.cor, border: `1px solid ${acab.borda}` }}>
-            <div className="quadro-passe" style={{ inset: '5.5%' }} />
-            <div className="quadro-foto" style={{ inset: '12%', backgroundImage: `url(${foto.grande})` }} role="img" aria-label={foto.alt} />
-            <div className="quadro-brilho" />
-          </div>
-        </div>
-      </div>
-      {/* Sofá como referência de escala */}
-      <svg className="sofa" viewBox="0 0 600 150" aria-hidden="true">
-        <rect x="20" y="40" width="560" height="70" rx="16" fill="#2b2622" />
-        <rect x="40" y="20" width="250" height="60" rx="14" fill="#36302a" />
-        <rect x="310" y="20" width="250" height="60" rx="14" fill="#36302a" />
-        <rect x="0" y="50" width="50" height="70" rx="14" fill="#312b26" />
-        <rect x="550" y="50" width="50" height="70" rx="14" fill="#312b26" />
-        <rect x="60" y="118" width="10" height="26" fill="#1a1714" />
-        <rect x="530" y="118" width="10" height="26" fill="#1a1714" />
-      </svg>
-      <p className="absolute bottom-2 left-0 right-0 text-center text-[9px] tracking-[0.3em] uppercase text-zinc-500 z-[4] pointer-events-none">Clique e arraste para girar</p>
-    </div>
-  );
-};
-
-/* ——— Mini-quadros ——— */
-const MiniQuadros: React.FC<{ fotos: FotoGaleria[]; qtd: number }> = ({ fotos, qtd }) => {
-  const { giro, handlers, animando, irPara, mostrandoVerso } = useGiro({ x: 3, y: -8 });
-  const lista = Array.from({ length: qtd }, (_, i) => fotos[i % fotos.length]);
-  return (
-    <div className="parede w-full aspect-[4/3] md:aspect-[16/9] select-none touch-none cursor-grab active:cursor-grabbing" {...handlers}>
-      <div className="luz" />
-      <BotoesGiro verso={mostrandoVerso()} onVirar={() => irPara({ x: 4, y: giro.y + 180 })} onFrente={() => irPara({ x: 3, y: -8 })} />
-      <div className="absolute inset-0 flex items-start justify-center pointer-events-none" style={{ paddingTop: qtd > 3 ? '6%' : '12%', perspective: 1400 }}>
-        <div className="mini-grade" style={{ width: qtd > 3 ? '46%' : '58%', gridTemplateColumns: 'repeat(3, 1fr)', transform: `rotateX(${giro.x}deg) rotateY(${giro.y}deg)`, transition: transicaoGiro(animando) }}>
-          {lista.map((f, i) => (
-            <div key={i} className="mini">
-              {/* laterais: cada quadrinho é uma caixa com profundidade real */}
-              {['dir', 'esq', 'topo', 'baixo'].map((l) => <div key={l} className={`mini-lado mini-lado-${l}`} />)}
-              <div className="mini-face face-oculta" style={{ backgroundImage: `url(${f.mini})`, animation: `mini-surge .9s ${i * 0.12}s ease both` }} />
-              <div className="mini-face face-oculta mini-verso"><span>MAC FROIS</span></div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/* ——— Álbum ———
-   Cada página é um quadrado (álbum 30 × 30). As caixas usam % da página.
-   "pano" = foto panorâmica que atravessa as duas páginas (metade em cada lado). */
-type Caixa = { f: number; l: number; t: number; w: number; h: number; pano?: 'esq' | 'dir'; leg?: string };
-type Pagina = Caixa[];
-
-// Lâminas (página da esquerda, página da direita).
-const LAMINAS: [Pagina, Pagina][] = [
-  // 1. Foto inteira sangrada | vertical 9:16 com duas quadradas ao lado
-  [[{ f: 0, l: 0, t: 0, w: 100, h: 100 }],
-   [{ f: 1, l: 8, t: 9, w: 46, h: 82 }, { f: 2, l: 58, t: 9, w: 34, h: 39 }, { f: 3, l: 58, t: 52, w: 34, h: 39 }]],
-  // 2. Panorâmica no centro atravessando a dobra, com uma foto em cada ponta
-  [[{ f: 4, l: 6, t: 26, w: 22, h: 48 }, { f: 5, l: 32, t: 14, w: 68, h: 72, pano: 'esq' }],
-   [{ f: 5, l: 0, t: 14, w: 68, h: 72, pano: 'dir' }, { f: 6, l: 72, t: 26, w: 22, h: 48 }]],
-  // 3. Página clássica com respiro | foto inteira
-  [[{ f: 7, l: 22, t: 16, w: 56, h: 60, leg: 'Novembro de 2026' }],
-   [{ f: 8, l: 0, t: 0, w: 100, h: 100 }]],
-  // 4. Grade de quatro | vertical centralizada
-  [[{ f: 9, l: 8, t: 8, w: 40, h: 40 }, { f: 10, l: 52, t: 8, w: 40, h: 40 }, { f: 11, l: 8, t: 52, w: 40, h: 40 }, { f: 12, l: 52, t: 52, w: 40, h: 40 }],
-   [{ f: 13, l: 24, t: 8, w: 52, h: 84 }]],
+const PAREDES = [
+  ['Cinza', '#83827f'], ['Branco', '#dedbd5'], ['Areia', '#c2b29a'], ['Fendi', '#8f8175'], ['Verde sálvia', '#7f8a76'], ['Azul profundo', '#34465a'],
 ];
+const CENAS: [Cena, string][] = [['sala', 'Sala com sofá'], ['aparador', 'Aparador'], ['folhagem', 'Aparador com folhagem']];
+const PRODUTOS: [Produto, string][] = [['quadro', 'Quadro'], ['trio', '3 mini-quadros'], ['seis', '6 mini-quadros'], ['album', 'Álbum']];
+const medidas = (nome: string) => nome.match(/\d+/g)!.slice(0, 2).map(Number) as [number, number];
 
-const PaginaAlbum: React.FC<{ pagina: Pagina; fotos: FotoGaleria[] }> = ({ pagina, fotos }) => (
-  <div className="absolute inset-0 album-papel">
-    {pagina.map((c, i) => {
-      const foto = fotos[c.f % fotos.length];
-      const estiloPano: React.CSSProperties = c.pano
-        ? { backgroundSize: '200% auto', backgroundPosition: c.pano === 'esq' ? '0% 30%' : '100% 30%' }
-        : {};
-      return (
-        <React.Fragment key={i}>
-          <div className="absolute bg-cover" style={{ left: `${c.l}%`, top: `${c.t}%`, width: `${c.w}%`, height: `${c.h}%`, backgroundImage: `url(${foto.grande})`, backgroundPosition: 'center 25%', ...estiloPano }} />
-          {c.leg && <p className="absolute left-0 right-0 text-center gal-serif italic text-[#6b6258]" style={{ top: `${c.t + c.h + 6}%`, fontSize: 'clamp(7px,1.1vw,13px)' }}>{c.leg}</p>}
-        </React.Fragment>
-      );
-    })}
+const Op: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { ativo?: boolean }> = ({ ativo, className, ...p }) => (
+  <button type="button" aria-pressed={ativo} className={`vit-op ${className ?? ''}`} {...p} />
+);
+const Linha: React.FC<{ rotulo?: string; children: React.ReactNode }> = ({ rotulo, children }) => (
+  <div className="flex flex-wrap items-center justify-center gap-2">
+    {rotulo && <span className="vit-rotulo">{rotulo}</span>}
+    {children}
   </div>
 );
-
-const CapaCouro: React.FC<{ cliente: string }> = ({ cliente }) => (
-  <div className="absolute inset-0 couro grid place-items-center">
-    <div className="couro-costura" />
-    <div className="text-center px-4">
-      <p className="queimado tracking-[0.45em] uppercase" style={{ fontSize: 'clamp(6px,.9vw,10px)' }}>Mac Frois</p>
-      <p className="queimado gal-serif italic mt-2" style={{ fontSize: 'clamp(22px,4.2vw,52px)', lineHeight: 1 }}>{cliente}</p>
-      <div className="queimado-linha mx-auto mt-3" />
-    </div>
-  </div>
-);
-
-const ESPESSURA_ALBUM = 38; // px: álbum fechado (capas de couro + miolo)
-const CAPA_ALBUM = 7;       // px: cada metade nunca fica mais fina que a própria capa
-
-/** O "corpo" de uma metade do álbum: bordas do miolo, contracapa de couro e, fechado, a lombada. */
-const BlocoAlbum: React.FC<{ lado: 'esq' | 'dir'; espessura: number; visivel: boolean; lombada?: boolean }> = ({ lado, espessura: d, visivel, lombada }) => (
-  <div className="album-bloco" style={{ left: lado === 'esq' ? 0 : '50%', visibility: visivel ? 'visible' : 'hidden' }}>
-    <div className="album-corpo album-contracapa" style={{ inset: 0, transform: `translateZ(${-d}px) rotateY(180deg)` }}>
-      <div className="absolute inset-0 couro" />
-      <div className="couro-costura" />
-      {lado === 'dir' && <p className="queimado absolute inset-x-0 bottom-[12%] text-center tracking-[0.45em] uppercase" style={{ fontSize: 'clamp(6px,.8vw,9px)' }}>Mac Frois</p>}
-    </div>
-    <div className="album-corpo album-borda-v" style={{ width: d, height: '100%', top: 0, left: lado === 'dir' ? '100%' : 0, marginLeft: -d / 2, transform: `translateZ(${-d / 2}px) rotateY(90deg)` }} />
-    {[0, 100].map((t) => (
-      <div key={t} className="album-corpo album-borda-h" style={{ height: d, width: '100%', left: 0, top: `${t}%`, marginTop: -d / 2, transform: `translateZ(${-d / 2}px) rotateX(90deg)` }} />
-    ))}
-    {lombada && <div className="album-corpo couro-lombada" style={{ width: d, height: '100%', top: 0, left: 0, marginLeft: -d / 2, transform: `translateZ(${-d / 2}px) rotateY(-90deg)` }} />}
-  </div>
-);
-
-const Album: React.FC<{ fotos: FotoGaleria[]; cliente: string }> = ({ fotos, cliente }) => {
-  const { giro, handlers, animando, irPara, foiArraste, mostrandoVerso } = useGiro({ x: 16, y: -18 });
-  const n = LAMINAS.length;
-  const [viradas, setViradas] = useState(0); // 0 = fechado; n = última lâmina aberta
-  const virar = () => {
-    if (foiArraste()) return;
-    if (mostrandoVerso()) return irPara({ x: 16, y: -18 }); // de costas, o toque primeiro traz a frente
-    setViradas((v) => (v >= n ? 0 : v + 1));
-  };
-  // Ao folhear, a espessura passa aos poucos da metade direita para a esquerda.
-  const parte = (fracao: number) => CAPA_ALBUM + (ESPESSURA_ALBUM - CAPA_ALBUM) * fracao;
-  const fechado = viradas === 0;
-
-  // Folha i: frente = (i === 0 ? capa : página direita da lâmina i-1); verso = página esquerda da lâmina i.
-  return (
-    <div className="parede parede-azul w-full aspect-[4/3] md:aspect-[16/9] grid place-items-center select-none touch-none cursor-grab active:cursor-grabbing" {...handlers} onClick={virar}>
-      <div className="luz" />
-      <div onClick={(e) => e.stopPropagation()}>
-        <BotoesGiro verso={mostrandoVerso()} onVirar={() => irPara({ x: 12, y: giro.y + 180 })} onFrente={() => irPara({ x: 16, y: -18 })} />
-      </div>
-      <div className="relative z-[2] w-full grid place-items-center" style={{ perspective: 1600 }}>
-      <div className="album relative" style={{ width: '74%', aspectRatio: '2 / 1', transform: `rotateX(${giro.x}deg) rotateY(${giro.y}deg) translateX(${fechado ? '-25%' : '0'})`, transition: `${transicaoGiro(animando)}`, transitionProperty: 'transform' }}>
-        <BlocoAlbum lado="esq" espessura={parte(viradas / n)} visivel={!fechado} />
-        <BlocoAlbum lado="dir" espessura={parte((n - viradas) / n)} visivel lombada={fechado} />
-        <div className="album-base">
-          <div className="w-1/2 h-full relative" style={{ visibility: fechado ? 'hidden' : 'visible' }}><div className="absolute inset-0 couro" /></div>
-          <div className="w-1/2 h-full relative"><PaginaAlbum pagina={LAMINAS[n - 1][1]} fotos={fotos} /></div>
-        </div>
-        {Array.from({ length: n }, (_, i) => (
-          <div key={i} className={`album-pagina ${i < viradas ? 'virada' : ''}`} style={{ zIndex: i < viradas ? i + 1 : n - i + 1 }}>
-            <div className="album-face">
-              {i === 0 ? <CapaCouro cliente={cliente} /> : <PaginaAlbum pagina={LAMINAS[i - 1][1]} fotos={fotos} />}
-            </div>
-            <div className="album-face verso"><PaginaAlbum pagina={LAMINAS[i][0]} fotos={fotos} /></div>
-          </div>
-        ))}
-      </div>
-      </div>
-      <p className="absolute bottom-2 left-0 right-0 text-center text-[9px] tracking-[0.3em] uppercase text-zinc-400 z-[4] pointer-events-none">
-        {viradas === 0 ? 'Toque para abrir · arraste para girar' : viradas >= n ? 'Toque para fechar' : `Lâmina ${viradas} de ${n} · toque para folhear`}
-      </p>
-    </div>
-  );
-};
-
-/* ——— Vitrine ——— */
-type Aba = 'quadro' | 'mini' | 'album';
 
 export const Produtos: React.FC<{
   destaque: FotoGaleria;
@@ -308,153 +34,281 @@ export const Produtos: React.FC<{
   carrinho: Carrinho;
   setCarrinho: (c: Carrinho) => void;
   onContinuar: () => void;
-  /** Loja depois da entrega: só quadros e álbum, sem "seguir só com as fotos"; o cliente escolhe as fotos pelo seletor. */
+  /** Loja depois da entrega: só quadros e álbum, sem "seguir só com as fotos"; vale qualquer foto entregue. */
   modoLoja?: boolean;
-  seletor?: React.ReactNode;
-}> = ({ destaque, escolhidas, todas, cliente, carrinho, setCarrinho, onContinuar, modoLoja, seletor }) => {
-  const [aba, setAba] = useState<Aba>('quadro');
+}> = ({ destaque, escolhidas, todas, cliente, carrinho, setCarrinho, onContinuar, modoLoja }) => {
+  // Fotos que podem ir para as peças: as escolhidas (na loja, todas as entregues, começando pelas marcadas).
+  const base = escolhidas.length ? escolhidas : [destaque];
+  const fotos = modoLoja ? [...base, ...todas.filter((f) => !base.includes(f))] : base;
+  // O álbum precisa de várias: começa pelas escolhidas e completa com as demais da sessão.
+  const fotosAlbum = [...base, ...todas.filter((f) => !base.includes(f))];
+  const porId = (id: string) => todas.find((f) => f.id === id) ?? destaque;
+
+  const [ambiente, setAmbiente] = useState<1 | 2>(1);
+  const [cena, setCena] = useState<Cena>('sala');
+  const [produto, setProduto] = useState<Produto>('quadro');
   const [tamanho, setTamanho] = useState(carrinho.quadro?.tamanho ?? 'q50');
-  const [acabamento, setAcabamento] = useState(carrinho.quadro?.acabamento ?? 'preto');
-  const [mini, setMini] = useState(carrinho.mini ?? 'mini3');
-  const fotos = escolhidas.length ? escolhidas : [destaque];
-  // O álbum precisa de várias fotos: começa pelas escolhidas e completa com as demais da sessão.
-  const fotosAlbum = [...fotos, ...todas.filter((f) => !fotos.includes(f))];
+  const [orientacao, setOrientacao] = useState<'v' | 'h'>(carrinho.quadro?.orientacao ?? 'v');
+  const [moldura, setMoldura] = useState(carrinho.quadro?.acabamento ?? carrinho.miniAcabamento ?? 'preto');
+  const [parede, setParede] = useState(PAREDES[0][1]);
+  const [slot, setSlot] = useState(0);
+  const [fotoQuadro, setFotoQuadro] = useState<string | null>(null);
+  const [fotosMini, setFotosMini] = useState<string[]>(() => Array.from({ length: 6 }, (_, i) => fotos[i % fotos.length].id));
+  const [nome, setNome] = useState(carrinho.albumCapa?.nome ?? cliente.slice(0, 28));
+  const [nomeCapa, setNomeCapa] = useState(nome);
+  const [comFoto, setComFoto] = useState(carrinho.albumCapa?.comFoto ?? false);
+  const [fotoCapa, setFotoCapa] = useState(base[0].id);
+  const [lamina, setLamina] = useState(0); // 0 = álbum fechado
+  const [espaco, setEspaco] = useState(0);
+  const [trocas, setTrocas] = useState<Record<string, string>>({});
+  const [deitadas, setDeitadas] = useState<Set<string>>(new Set());
 
-  const abas: { id: Aba; nome: string; icone: React.ReactNode; noCarrinho: boolean }[] = [
-    { id: 'quadro', nome: 'Quadro', icone: <Frame size={16} />, noCarrinho: !!carrinho.quadro },
-    { id: 'mini', nome: 'Mini-quadros', icone: <Grid3x3 size={16} />, noCarrinho: !!carrinho.mini },
-    { id: 'album', nome: 'Álbum', icone: <BookOpen size={16} />, noCarrinho: !!carrinho.album },
-  ];
+  // Descobre quais fotos são horizontais pela miniatura, para preencher bem os espaços deitados.
+  const anotar = (id: string, img: HTMLImageElement) => {
+    if (img.naturalWidth > img.naturalHeight) setDeitadas((s) => (s.has(id) ? s : new Set(s).add(id)));
+  };
 
-  const precoQuadro = QUADRO_TAMANHOS.find((t) => t.id === tamanho)!.preco;
-  const precoMini = MINI_QUADROS.find((m) => m.id === mini)!.preco;
+  const t = QUADRO_TAMANHOS.find((x) => x.id === tamanho)!;
+  const [menor, maior] = medidas(t.nome);
+  const deitado = orientacao === 'h';
+  const mini = produto === 'trio' ? 'mini3' : 'mini6';
+  const quantos = produto === 'trio' ? 3 : 6;
+  const preferida = (lista: FotoGaleria[], horizontal: boolean) => {
+    const iguais = lista.filter((f) => deitadas.has(f.id) === horizontal);
+    return iguais.length ? iguais : lista;
+  };
+  const idQuadro = fotoQuadro ?? (deitado ? preferida(fotos, true)[0] : destaque).id;
 
-  const Botao: React.FC<{ ativo: boolean; preco: number; onClick: () => void }> = ({ ativo, preco, onClick }) => (
-    <>
-      <button
-        onClick={onClick}
-        className={`w-full inline-flex items-center justify-center gap-3 px-6 py-4 text-[11px] font-semibold uppercase tracking-[0.2em] whitespace-nowrap transition-all duration-500 ${ativo ? 'bg-[#d4a54a] text-black' : 'border border-[#d4a54a] text-[#f0cf86] hover:bg-[#d4a54a] hover:text-black'}`}
-      >
-        {ativo ? <Check size={16} /> : <Plus size={16} />}
-        {ativo ? 'No seu pedido' : `Levar também · ${brl(preco)}`}
-      </button>
-      {ativo && (
-        <button onClick={onClick} className="mt-3 w-full text-center text-[11px] text-zinc-500 hover:text-zinc-200 underline underline-offset-4 decoration-zinc-700">
-          Remover do pedido
-        </button>
-      )}
-    </>
-  );
+  // Fotos das lâminas: cada espaço recebe uma foto da mesma orientação, até o cliente trocar.
+  const contagem = { v: 0, h: 0 };
+  const idsAlbum = LAMINAS.map((l, k) => l.map((s, i) => {
+    const lista = preferida(fotosAlbum, s[0] === 'h');
+    return trocas[`${k}-${i}`] ?? lista[contagem[s[0]]++ % lista.length].id;
+  }));
+
+  const noPalco = useRef<HTMLDivElement>(null);
+  const palco = useRef<Palco | null>(null);
+  useEffect(() => {
+    palco.current = criarPalco(noPalco.current!, {
+      aoEscolherSlot: setSlot,
+      aoVirar: (n) => { setLamina(n); setEspaco(0); },
+    });
+    return () => palco.current?.destruir();
+  }, []);
+
+  useEffect(() => { const h = setTimeout(() => setNomeCapa(nome), 350); return () => clearTimeout(h); }, [nome]);
+
+  const estado = {
+    ambiente, cena, produto,
+    largura: deitado ? maior : menor, altura: deitado ? menor : maior, pequeno: tamanho === QUADRO_TAMANHOS[0].id,
+    moldura: QUADRO_ACABAMENTOS.find((a) => a.id === moldura)!.cor,
+    parede,
+    fotos: produto === 'quadro' ? [porId(idQuadro).grande] : fotosMini.slice(0, quantos).map((id) => porId(id).grande),
+    slot,
+    capa: { nome: nomeCapa.trim() || ' ', comFoto, foto: porId(fotoCapa).grande },
+    album: idsAlbum.map((l) => l.map((id) => porId(id).grande)),
+  };
+  const assinatura = JSON.stringify({ ...estado, slot: 0 }); // escolher o quadrinho não redesenha o palco
+  useEffect(() => { palco.current?.desenhar(estado); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [assinatura]);
+
+  const trocarAmbiente = (a: 1 | 2) => {
+    setAmbiente(a);
+    if (a === 2 && produto === 'album') setProduto('quadro');
+  };
+  const trocarProduto = (p: Produto) => { setProduto(p); setSlot(0); };
+
+  /* ——— Miniaturas: o que o toque numa foto troca agora ——— */
+  let listaFotos = fotos;
+  let atual: string | null = idQuadro;
+  let usar = (id: string) => setFotoQuadro(id);
+  if (produto === 'trio' || produto === 'seis') {
+    atual = fotosMini[slot];
+    usar = (id) => setFotosMini((l) => l.map((x, i) => (i === slot ? id : x)));
+  }
+  if (produto === 'album') {
+    listaFotos = fotosAlbum;
+    if (lamina) {
+      atual = idsAlbum[lamina - 1][espaco];
+      // Guarda também as outras como estão, para trocar uma não mexer nas demais.
+      usar = (id) => setTrocas(Object.fromEntries(idsAlbum.flatMap((l, k) => l.map((x, i) => [`${k}-${i}`, k === lamina - 1 && i === espaco ? id : x]))));
+    } else if (comFoto) { atual = fotoCapa; usar = setFotoCapa; } else listaFotos = [];
+  }
+
+  /* ——— Pedido ——— */
+  const itemQuadro = { tamanho, acabamento: moldura, orientacao, foto: porId(idQuadro).arquivo };
+  const itemMini = { mini, miniAcabamento: moldura, miniFotos: fotosMini.slice(0, quantos).map((id) => porId(id).arquivo) };
+  const itemCapa = { nome: nome.trim(), comFoto, ...(comFoto ? { foto: porId(fotoCapa).arquivo } : {}) };
+  const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const ativo = produto === 'quadro' ? igual(carrinho.quadro, itemQuadro)
+    : produto === 'album' ? !!carrinho.album && igual(carrinho.albumCapa, itemCapa)
+      : igual({ mini: carrinho.mini, miniAcabamento: carrinho.miniAcabamento, miniFotos: carrinho.miniFotos }, itemMini);
+  const jaTemOutro = !ativo && (produto === 'quadro' ? !!carrinho.quadro : produto === 'album' ? !!carrinho.album : !!carrinho.mini);
+  const semEste = (): Carrinho => {
+    const c = { ...carrinho };
+    if (produto === 'quadro') delete c.quadro;
+    else if (produto === 'album') { delete c.album; delete c.albumCapa; }
+    else { delete c.mini; delete c.miniAcabamento; delete c.miniFotos; }
+    return c;
+  };
+  const adicionar = () => {
+    if (ativo) return setCarrinho(semEste());
+    if (produto === 'quadro') return setCarrinho({ ...carrinho, quadro: itemQuadro });
+    if (produto === 'album') return setCarrinho({ ...carrinho, album: true, albumCapa: itemCapa });
+    return setCarrinho({ ...carrinho, ...itemMini });
+  };
+  const preco = produto === 'quadro' ? t.preco : produto === 'album' ? ALBUM.preco : MINI_QUADROS.find((m) => m.id === mini)!.preco;
+  const titulo = produto === 'quadro' ? `Quadro ${deitado ? `${maior} × ${menor}` : `${menor} × ${maior}`} cm`
+    : produto === 'album' ? ALBUM.nome : MINI_QUADROS.find((m) => m.id === mini)!.nome;
+  const detalhe = produto === 'quadro' ? t.detalhe : produto === 'album' ? ALBUM.detalhe : MINI_QUADROS.find((m) => m.id === mini)!.detalhe;
 
   // Resumo do que foi adicionado (para a barra de baixo deixar claro que produtos são opcionais).
   const adicionados = [
-    carrinho.quadro && (QUADRO_TAMANHOS.find((t) => t.id === carrinho.quadro!.tamanho)?.preco ?? 0),
+    carrinho.quadro && (QUADRO_TAMANHOS.find((x) => x.id === carrinho.quadro!.tamanho)?.preco ?? 0),
     carrinho.mini && (MINI_QUADROS.find((m) => m.id === carrinho.mini)?.preco ?? 0),
     carrinho.album && ALBUM.preco,
   ].filter((v): v is number => typeof v === 'number');
   const totalProdutos = adicionados.reduce((s, v) => s + v, 0);
   const seguirSemProdutos = () => { setCarrinho({}); onContinuar(); };
 
+  // No Ambiente 2 ficam as quatro molduras clássicas (mais a que já estiver escolhida).
+  const molduras = QUADRO_ACABAMENTOS.filter((a, i) => ambiente === 1 || i < 4 || a.id === moldura);
+
   return (
-    <section className="max-w-6xl mx-auto px-4 md:px-8 pt-28 pb-40">
-      <div className="text-center mb-10 ab-surge">
-        <p className="gal-caps text-[#d4a54a]">Leve para casa</p>
-        <h2 className="gal-serif text-4xl md:text-6xl mt-4 text-white">Sua melhor foto merece sair da tela.</h2>
-        <p className="mt-4 text-sm text-zinc-400 max-w-xl mx-auto font-light leading-relaxed">
-          Veja como ela fica na parede, do jeito que vai chegar até você. Impressão fine art, acabamento feito à mão.
-        </p>
-        {!modoLoja && <p className="mt-5 text-xs text-zinc-500">
-          É opcional: as fotos do seu pacote já estão garantidas.{' '}
+    <section className={`max-w-6xl mx-auto px-4 md:px-8 pb-40 ${modoLoja ? 'pt-32' : 'pt-24'}`}>
+      {!modoLoja && (
+        <p className="text-center text-xs text-zinc-500 mb-3">
+          Leve para casa. É opcional: as fotos do seu pacote já estão garantidas.{' '}
           <button onClick={seguirSemProdutos} className="text-zinc-300 hover:text-white underline underline-offset-4 decoration-zinc-600">
             Seguir só com as minhas fotos
           </button>
-        </p>}
+        </p>
+      )}
+
+      <div className="space-y-2 mb-3">
+        <Linha>
+          <Op ativo={ambiente === 1} onClick={() => trocarAmbiente(1)}>Ambiente 1</Op>
+          <Op ativo={ambiente === 2} onClick={() => trocarAmbiente(2)}>Ambiente 2</Op>
+          {ambiente === 2 && CENAS.map(([id, n]) => <Op key={id} ativo={cena === id} onClick={() => setCena(id)}>{n}</Op>)}
+        </Linha>
+        <Linha>
+          {PRODUTOS.filter(([id]) => ambiente === 1 || id !== 'album').map(([id, n]) => <Op key={id} ativo={produto === id} onClick={() => trocarProduto(id)}>{n}</Op>)}
+        </Linha>
       </div>
 
-      <div className="flex justify-center gap-2 mb-6" role="tablist">
-        {abas.map((a) => (
-          <button
-            key={a.id}
-            role="tab"
-            aria-selected={aba === a.id}
-            onClick={() => setAba(a.id)}
-            className={`relative inline-flex items-center gap-2 px-4 md:px-6 py-3 text-[10px] md:text-[11px] uppercase tracking-[0.25em] border transition-colors ${aba === a.id ? 'border-[#d4a54a] text-[#f0cf86]' : 'border-zinc-800 text-zinc-400 hover:text-white'}`}
-          >
-            {a.icone}{a.nome}
-            {a.noCarrinho && <span className="absolute -top-1.5 -right-1.5 w-3 h-3 rounded-full bg-[#d4a54a]" />}
+      {/* Compra logo acima do palco: o que está na tela, preço, prazo e o botão */}
+      <div className="vit-compra">
+        <div className="min-w-0">
+          <p className="gal-serif text-xl md:text-2xl text-white leading-tight">{titulo} <span className="text-[#f0cf86] whitespace-nowrap">· {brl(preco)}</span></p>
+          <p className="text-[11px] text-zinc-500 mt-1">{detalhe}</p>
+          <p className="text-[11px] text-zinc-300 mt-0.5">Fica pronto em até {prazoDoItem(titulo)} dias após o pagamento</p>
+        </div>
+        <div className="flex flex-col items-center gap-1 shrink-0">
+          <button onClick={adicionar}
+            className={`inline-flex items-center justify-center gap-2 px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] border border-[#d4a54a] ${ativo ? 'bg-[#d4a54a] text-black' : 'vit-pulsa'}`}>
+            {ativo ? <Check size={16} /> : <Plus size={16} />}
+            {ativo ? 'No seu pedido' : jaTemOutro ? 'Trocar por este no pedido' : 'Levar também'}
           </button>
-        ))}
+          {(ativo || jaTemOutro) && (
+            <button onClick={() => setCarrinho(semEste())} className="text-[11px] text-zinc-500 hover:text-zinc-200 underline underline-offset-4 decoration-zinc-700">
+              Remover do pedido
+            </button>
+          )}
+        </div>
       </div>
 
-      {seletor}
+      <div ref={noPalco} className="vit-palco" />
 
-      {aba === 'quadro' && (
-        <div className="grid md:grid-cols-[1.6fr_1fr] gap-6 md:gap-10 items-start">
-          <Quadro3D foto={destaque} tamanho={tamanho} acabamento={acabamento} />
-          <div>
-            <p className="gal-caps text-zinc-500 mb-3">Tamanho</p>
-            <div className="space-y-2">
-              {QUADRO_TAMANHOS.map((t) => (
-                <button key={t.id} onClick={() => setTamanho(t.id)} className={`cartao-prod w-full text-left px-5 py-4 flex justify-between items-center ${tamanho === t.id ? 'ativo' : ''}`}>
-                  <span><span className="block text-white text-sm">{t.nome}</span><span className="block text-zinc-500 text-xs mt-1">{t.detalhe}</span></span>
-                  <span className="text-[#f0cf86] text-sm">{brl(t.preco)}</span>
-                </button>
-              ))}
-            </div>
-            <p className="gal-caps text-zinc-500 mt-6 mb-3">Moldura</p>
-            <div className="flex gap-3">
-              {QUADRO_ACABAMENTOS.map((a) => (
-                <button key={a.id} onClick={() => setAcabamento(a.id)} title={a.nome} aria-label={a.nome}
-                  className={`w-11 h-11 rounded-full border-2 transition-transform ${acabamento === a.id ? 'border-[#f0cf86] scale-110' : 'border-zinc-700'}`}
-                  style={{ background: a.cor }} />
-              ))}
-            </div>
-            <p className="text-xs text-zinc-500 mt-2">{QUADRO_ACABAMENTOS.find((a) => a.id === acabamento)!.nome}</p>
-            <div className="mt-8">
-              <Botao
-                ativo={!!carrinho.quadro && carrinho.quadro.tamanho === tamanho && carrinho.quadro.acabamento === acabamento}
-                preco={precoQuadro}
-                onClick={() => setCarrinho({ ...carrinho, quadro: carrinho.quadro && carrinho.quadro.tamanho === tamanho && carrinho.quadro.acabamento === acabamento ? undefined : { tamanho, acabamento } })}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      <div className="mt-3 space-y-3">
+        {ambiente === 1 && (
+          <Linha>
+            {produto === 'album' ? (
+              <>
+                <Op onClick={() => palco.current?.virar(lamina ? -99 : 1)}>{lamina ? 'Fechar álbum' : 'Abrir álbum'}</Op>
+                <Op onClick={() => palco.current?.virar(-1)} disabled={lamina < 2}>Página anterior</Op>
+                <Op onClick={() => palco.current?.virar(1)} disabled={!lamina || lamina >= LAMINAS.length}>Próxima página</Op>
+              </>
+            ) : (
+              <>
+                <Op onClick={() => palco.current?.verLateral()}>Ver a lateral</Op>
+                <Op onClick={() => palco.current?.deFrente()}>De frente</Op>
+              </>
+            )}
+          </Linha>
+        )}
 
-      {aba === 'mini' && (
-        <div className="grid md:grid-cols-[1.6fr_1fr] gap-6 md:gap-10 items-start">
-          <MiniQuadros fotos={fotos} qtd={mini === 'mini6' ? 6 : 3} />
-          <div>
-            <p className="text-sm text-zinc-400 font-light leading-relaxed mb-5">Suas fotos preferidas, juntas, contando a sessão inteira numa parede.</p>
-            <div className="space-y-2">
-              {MINI_QUADROS.map((m) => (
-                <button key={m.id} onClick={() => setMini(m.id)} className={`cartao-prod w-full text-left px-5 py-4 flex justify-between items-center ${mini === m.id ? 'ativo' : ''}`}>
-                  <span><span className="block text-white text-sm">{m.nome}</span><span className="block text-zinc-500 text-xs mt-1">{m.detalhe}</span></span>
-                  <span className="text-[#f0cf86] text-sm">{brl(m.preco)}</span>
-                </button>
-              ))}
-            </div>
-            <div className="mt-8">
-              <Botao ativo={carrinho.mini === mini} preco={precoMini} onClick={() => setCarrinho({ ...carrinho, mini: carrinho.mini === mini ? undefined : mini })} />
-            </div>
-          </div>
-        </div>
-      )}
+        {produto === 'quadro' && (['v', 'h'] as const).map((o) => (
+          <Linha key={o} rotulo={o === 'v' ? 'Vertical' : 'Horizontal'}>
+            {QUADRO_TAMANHOS.map((x) => {
+              const [a, b] = medidas(x.nome);
+              return (
+                <Op key={x.id} ativo={tamanho === x.id && orientacao === o} onClick={() => { setTamanho(x.id); setOrientacao(o); if (o !== orientacao) setFotoQuadro(null); }}>
+                  {o === 'v' ? `${a} × ${b}` : `${b} × ${a}`} cm
+                </Op>
+              );
+            })}
+          </Linha>
+        ))}
 
-      {aba === 'album' && (
-        <div className="grid md:grid-cols-[1.6fr_1fr] gap-6 md:gap-10 items-start">
-          <Album fotos={fotosAlbum} cliente={cliente} />
-          <div>
-            <p className="text-white text-lg gal-serif">{ALBUM.nome}</p>
-            <p className="text-zinc-500 text-xs mt-1">{ALBUM.detalhe}</p>
-            <p className="text-sm text-zinc-400 font-light leading-relaxed mt-4">Capa em couro legítimo com o seu nome marcado a fogo. Diagramado por mim com as suas fotos. Você aprova o layout antes da impressão.</p>
-            <p className="text-[#f0cf86] text-2xl mt-6">{brl(ALBUM.preco)}</p>
-            <p className="text-zinc-500 text-xs">no Pix, ou no cartão em até 12× (com a taxa do cartão)</p>
-            <div className="mt-8">
-              <Botao ativo={!!carrinho.album} preco={ALBUM.preco} onClick={() => setCarrinho({ ...carrinho, album: !carrinho.album })} />
-            </div>
+        {produto !== 'album' && (
+          <Linha rotulo="Moldura">
+            {molduras.map((a) => (
+              <button key={a.id} type="button" title={a.nome} aria-label={`Moldura ${a.nome}`} aria-pressed={moldura === a.id}
+                onClick={() => setMoldura(a.id)} className="vit-bola" style={{ background: a.cor }} />
+            ))}
+          </Linha>
+        )}
+        {ambiente === 1 && (
+          <Linha rotulo="Fundo">
+            {PAREDES.map(([n, cor]) => (
+              <button key={cor} type="button" title={n} aria-label={`Fundo ${n}`} aria-pressed={parede === cor}
+                onClick={() => setParede(cor)} className="vit-bola" style={{ background: cor }} />
+            ))}
+          </Linha>
+        )}
+
+        {produto === 'album' && !lamina && (
+          <>
+            <Linha>
+              <label className="text-xs text-zinc-500">
+                Nome gravado na capa{' '}
+                <input value={nome} maxLength={28} onChange={(e) => setNome(e.target.value)}
+                  className="ml-1 w-52 bg-transparent border border-zinc-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-[#d4a54a]" />
+              </label>
+            </Linha>
+            <Linha>
+              <Op ativo={!comFoto} onClick={() => setComFoto(false)}>Capa só com o nome</Op>
+              <Op ativo={comFoto} onClick={() => setComFoto(true)}>Capa com nome e foto</Op>
+            </Linha>
+          </>
+        )}
+        {produto === 'album' && lamina > 0 && LAMINAS[lamina - 1].length > 1 && (
+          <Linha rotulo="Trocar foto">
+            {LAMINAS[lamina - 1].map((_, i) => <Op key={i} ativo={espaco === i} onClick={() => setEspaco(i)}>{i + 1}</Op>)}
+          </Linha>
+        )}
+
+        {listaFotos.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto py-1">
+            {listaFotos.map((f, i) => (
+              <button key={f.id} type="button" onClick={() => usar(f.id)} aria-pressed={atual === f.id} aria-label={`Usar a foto ${i + 1}`}
+                className={`shrink-0 h-[72px] border-2 ${i === 0 ? 'ml-auto' : ''} ${i === listaFotos.length - 1 ? 'mr-auto' : ''} ${atual === f.id ? 'border-[#d4a54a]' : 'border-transparent opacity-70 hover:opacity-100'}`}>
+                <img src={f.mini} alt="" loading="lazy" draggable={false} onLoad={(e) => anotar(f.id, e.currentTarget)} className="h-full w-auto min-w-[48px] object-cover" />
+              </button>
+            ))}
           </div>
-        </div>
+        )}
+
+        <p className="text-center text-[11px] text-zinc-500" aria-live="polite">
+          {[
+            ambiente === 1 && 'Arraste para girar',
+            (produto === 'trio' || produto === 'seis') && `quadro ${slot + 1} selecionado: toque em um quadro e depois na foto`,
+            produto === 'album' && (lamina ? `lâmina ${lamina} de ${LAMINAS.length}` : 'toque na capa para abrir'),
+          ].filter(Boolean).join(' · ')}
+        </p>
+      </div>
+
+      {produto === 'album' && (
+        <p className="mt-6 max-w-md mx-auto text-center text-sm text-zinc-400 font-light leading-relaxed">Capa em couro legítimo com o nome marcado a fogo. Diagramado por mim com as suas fotos: o que você vê aqui é um exemplo, e você aprova o layout antes da impressão.</p>
       )}
 
       <div className="fixed bottom-0 inset-x-0 z-40 barra">

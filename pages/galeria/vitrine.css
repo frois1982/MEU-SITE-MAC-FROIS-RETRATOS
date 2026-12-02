@@ -1,0 +1,37 @@
+/* Vitrine de produtos (o palco é desenhado por palco.ts num espaço de 1920 × 1560). */
+.vit-palco { position: relative; overflow: hidden; margin: 0 auto; aspect-ratio: 1920 / 1560; width: min(100%, calc((100svh - 300px) * 1.2308)); min-width: min(100%, 340px); background: #6f6e6c; user-select: none; -webkit-user-select: none; }
+.vit-palco.vit-tresd { cursor: grab; touch-action: none; }
+.vit-palco.vit-tresd:active { cursor: grabbing; }
+.vit-palco button { -webkit-tap-highlight-color: transparent; }
+.vit-zoom { position: absolute; inset: 0; transform-origin: 0 0; transition: transform .6s; }
+.vit-fundo { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.vit-mundo { position: absolute; left: 0; top: 0; width: 1920px; height: 1560px; transform-origin: 0 0; }
+.vit-q { position: absolute; box-sizing: border-box; padding: 0; border: 0; box-shadow: 0 1px 1px #0006, 10px 14px 22px -8px #0009, 22px 34px 60px -20px #0007; }
+.vit-q i, .vit-f i { position: absolute; display: block; box-shadow: inset 0 0 0 1px #0004, inset 2px 3px 7px #0007; }
+.vit-apoio { position: absolute; background: linear-gradient(90deg, #17120e, #3a2f26); }
+.vit-contato { position: absolute; height: 22px; border-radius: 50%; background: #000c; filter: blur(9px); }
+.vit-cena3d { position: absolute; inset: 0; perspective: 3800px; }
+.vit-giro, .vit-caixa, .vit-folha, .vit-sombras, .vit-sombra { position: absolute; transform-style: preserve-3d; }
+.vit-giro, .vit-sombras { left: 960px; top: 760px; width: 0; height: 0; }
+.vit-sombras { filter: blur(34px); opacity: .5; }
+.vit-sombra { background: #000; }
+.vit-f { position: absolute; box-sizing: border-box; padding: 0; border: 0; backface-visibility: hidden; }
+.vit-folha { left: 0; transform-origin: 0 50%; transition: transform .9s cubic-bezier(.4,.1,.2,1); cursor: pointer; }
+.vit-giro.vit-livro { transition: left .9s; }
+.vit-pg { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.vit-verso { transform: rotateY(180deg); }
+.vit-lombada { position: absolute; width: 70px; transform-origin: 14px 50%; transform: rotateY(90deg); }
+.vit-op { padding: 8px 14px; border: 1px solid #262626; color: #d4d4d8; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.vit-op[aria-pressed='true'] { border-color: var(--ouro); color: #f0cf86; }
+.vit-op:disabled { opacity: .35; }
+.vit-bola { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #3f3f46; }
+.vit-bola[aria-pressed='true'] { border-color: #000; outline: 2px solid var(--ouro); outline-offset: 0; }
+.vit-rotulo { min-width: 76px; text-align: right; color: #71717a; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; }
+@media (max-width: 480px) { .vit-rotulo { min-width: 100%; text-align: center; } .vit-op { padding: 8px 10px; letter-spacing: .06em; } }
+
+/* Faixa de compra acima do palco; o botão pulsa de leve entre o preto e o dourado. */
+.vit-compra { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 28px; text-align: center; margin: 0 auto 12px; }
+.vit-pulsa { color: #f0cf86; background: #000; animation: vit-pulsa 2.6s ease-in-out infinite; }
+.vit-pulsa:hover { animation: none; background: #d4a54a; color: #000; }
+@keyframes vit-pulsa { 0%, 100% { background: #000; color: #f0cf86; box-shadow: 0 0 0 0 rgba(212,165,74,0); } 50% { background: #d4a54a; color: #000; box-shadow: 0 0 18px 0 rgba(212,165,74,.35); } }
+@media (prefers-reduced-motion: reduce) { .gal .vit-pulsa { animation: none; } }

@@ -60,6 +60,8 @@ export const QUADRO_ACABAMENTOS = [
   { id: 'branco', nome: 'Branco acetinado', cor: '#efede8', borda: '#c9c4ba' },
   { id: 'madeira', nome: 'Madeira natural', cor: '#8a6a4a', borda: '#5e452e' },
   { id: 'dourado', nome: 'Dourado envelhecido', cor: '#b08d4f', borda: '#7a5f2f' },
+  { id: 'nogueira', nome: 'Nogueira', cor: '#4b2e1d', borda: '#2f1c11' },
+  { id: 'prata', nome: 'Prata', cor: '#b4b6b8', borda: '#7f8285' },
 ];
 
 export const MINI_QUADROS: ProdutoOpcao[] = [
@@ -69,6 +71,51 @@ export const MINI_QUADROS: ProdutoOpcao[] = [
 
 export const ALBUM: ProdutoOpcao = {
   id: 'album', nome: 'Álbum Assinatura', detalhe: 'Capa em couro · 20 páginas · 30 × 30 cm', preco: 1490,
+};
+
+/** O que o cliente montou na vitrine. As fotos e o nome da capa vão no detalhe do pedido, para a produção. */
+export type Carrinho = {
+  quadro?: { tamanho: string; acabamento: string; orientacao?: 'v' | 'h'; foto?: string };
+  mini?: string;
+  miniAcabamento?: string;
+  miniFotos?: string[];
+  album?: boolean;
+  albumCapa?: { nome: string; comFoto: boolean; foto?: string };
+};
+
+// O texto vem do navegador: tira quebras de linha e símbolos estranhos e limita o tamanho.
+const limpo = (v: unknown, max = 60) => String(v ?? '').replace(/[^\p{L}\p{N} .,&'’()_-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** Itens dos produtos (a mesma conta e o mesmo texto no navegador e no servidor). */
+export const itensDosProdutos = (carrinho: Carrinho) => {
+  const itens: { nome: string; detalhe: string; valor: number }[] = [];
+  const moldura = (id?: string) => QUADRO_ACABAMENTOS.find((a) => a.id === id);
+  const q = carrinho.quadro;
+  if (q) {
+    const t = QUADRO_TAMANHOS.find((x) => x.id === q.tamanho);
+    const a = moldura(q.acabamento);
+    if (t && a) {
+      const deitado = q.orientacao === 'h';
+      const medida = deitado ? t.nome.replace(/(\d+) × (\d+)/, '$2 × $1') : t.nome;
+      const foto = limpo(q.foto);
+      itens.push({ nome: `Quadro ${medida}`, detalhe: [`Moldura ${a.nome.toLowerCase()}`, deitado ? 'horizontal' : 'vertical', foto && `foto ${foto}`].filter(Boolean).join(' · '), valor: t.preco });
+    }
+  }
+  if (carrinho.mini) {
+    const m = MINI_QUADROS.find((x) => x.id === carrinho.mini);
+    if (m) {
+      const a = moldura(carrinho.miniAcabamento);
+      const fotos = (Array.isArray(carrinho.miniFotos) ? carrinho.miniFotos : []).slice(0, 6).map((f) => limpo(f)).filter(Boolean);
+      itens.push({ nome: m.nome, detalhe: [m.detalhe, a && `moldura ${a.nome.toLowerCase()}`, fotos.length && `fotos ${fotos.join(', ')}`].filter(Boolean).join(' · '), valor: m.preco });
+    }
+  }
+  if (carrinho.album) {
+    const c = carrinho.albumCapa;
+    const nome = limpo(c?.nome, 28);
+    const foto = limpo(c?.foto);
+    itens.push({ nome: ALBUM.nome, detalhe: [ALBUM.detalhe, nome && `nome na capa: ${nome}`, c && (c.comFoto ? `capa com foto${foto ? ` ${foto}` : ''}` : 'capa só com o nome')].filter(Boolean).join(' · '), valor: ALBUM.preco });
+  }
+  return itens;
 };
 
 /** Preço por foto conforme a quantidade de extras (faixa progressiva). */
