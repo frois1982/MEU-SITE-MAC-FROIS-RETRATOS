@@ -16,6 +16,8 @@ const CorporatePhotographer = lazy(() => import('./pages/CorporatePhotographer')
 const FamilyPhotographer = lazy(() => import('./pages/FamilyPhotographer').then((m) => ({ default: m.FamilyPhotographer })));
 const About = lazy(() => import('./pages/About').then((m) => ({ default: m.About })));
 const LandingRota = lazy(() => import('./pages/LandingRota'));
+// Convite de avaliação no Google, personalizado por cliente (/avaliacao/leonardo-salles).
+const Avaliacao = lazy(() => import('./pages/Avaliacao'));
 // Galeria do cliente (seleção de fotos e pedidos): tela própria, sem menu e rodapé do site.
 const Galeria = lazy(() => import('./pages/galeria/Galeria'));
 // Painel do Mac (protegido por senha no servidor).
@@ -53,6 +55,7 @@ const App: React.FC = () => {
             <Route path="/jornada" element={<Navigate to="/" replace />} />
             <Route path="/contato" element={<Contact />} />
             <Route path="/galeria/:slug" element={<Galeria />} />
+            <Route path="/avaliacao/:slug" element={<Avaliacao />} />
             {EntregaDemo && <Route path="/entrega/demo" element={<EntregaDemo />} />}
             <Route path="/estudio" element={<Estudio />} />
             <Route path="/estudio/:id" element={<Estudio />} />

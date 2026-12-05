@@ -277,7 +277,7 @@ const WhatsAppFAB: React.FC = () => {
 export const Layout: React.FC<LayoutProps> = ({ children }) => {
   // A galeria do cliente é uma experiência à parte: sem menu, rodapé nem botão flutuante.
   const { pathname } = useLocation();
-  if (pathname.startsWith('/galeria/') || pathname.startsWith('/entrega/') || pathname.startsWith('/estudio')) return <div className="min-h-screen bg-black">{children}</div>;
+  if (pathname.startsWith('/galeria/') || pathname.startsWith('/entrega/') || pathname.startsWith('/estudio') || pathname.startsWith('/avaliacao/')) return <div className="min-h-screen bg-black">{children}</div>;
   return (
     <div className="min-h-screen bg-black flex flex-col">
       <Navbar />
