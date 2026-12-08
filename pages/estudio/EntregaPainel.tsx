@@ -6,7 +6,7 @@ import { api, botao, botaoLinha, campo, linkWhats } from './comum';
 type Arquivo = { id: string; nome: string; tamanho: number; tipo: 'foto' | 'zip'; sala: string; previa?: boolean };
 type Entrega = {
   pasta_id: string; pasta_nome: string; arquivos: Arquivo[]; status: 'preparando' | 'liberada' | 'encerrada';
-  expira_em: string | null; apagar_em: string | null; impedimento: string | null; amostras: string[]; guardaVencida?: boolean;
+  expira_em: string | null; apagar_em: string | null; impedimento: string | null; soPrevias?: boolean; amostras: string[]; guardaVencida?: boolean;
 };
 
 const PRAZOS = [5, 10, 15];
@@ -98,14 +98,26 @@ export const EntregaPainel: React.FC<{
     const total = entrega.arquivos.filter((a: Arquivo) => a.tipo === 'foto').length;
     if (!total) throw new Error('Não achei fotos .jpg na pasta “Entrega” deste cliente. Espere o Drive terminar de enviar e toque de novo.');
     let faltam = entrega.arquivos.filter((a: Arquivo) => a.tipo === 'foto' && !a.previa).length;
+    // Foto cuja cópia falhar fica anotada e é pulada: as outras e o ZIP seguem normalmente.
+    const falhas: { id: string; nome: string }[] = [];
+    let semCopia = '';
     while (faltam > 0) {
       setAndamento(`Preparando as fotos: ${total - faltam} de ${total}`);
-      const r = await api('entrega_copias', { id });
-      atualizar(r.entrega);
-      if (r.faltam >= faltam) throw new Error('As cópias não avançaram. Toque de novo em instantes.');
-      faltam = r.faltam;
+      try {
+        const r = await api('entrega_copias', { id, pular: falhas.map((f) => f.id) });
+        atualizar(r.entrega);
+        falhas.push(...(r.falhas ?? []));
+        if (r.faltam >= faltam) throw new Error('As cópias não avançaram.');
+        faltam = r.faltam;
+      } catch (err: any) { semCopia = err.message; break; }
     }
+    if (falhas.length) semCopia = `Sem cópia de exibição: ${falhas.map((f) => f.nome).join(', ')}.`;
+    const aviso = semCopia ? ` ${semCopia} Dá para liberar assim mesmo, ou arrastar essas fotos no quadro abaixo.` : '';
+    // ZIP que o Mac colocou na "Entrega" por conta própria: é ele que vale, o sistema não monta outro.
+    const meu = entrega.arquivos.find((a: Arquivo) => a.tipo === 'zip' && !/ - fotos em alta\.zip$/i.test(a.nome));
+    if (meu) { setMsg(`Pronto: ${total} foto${total === 1 ? '' : 's'} e o seu ZIP (${meu.nome}).${aviso}`); return; }
     let antes = -1, parado = 0;
+    try {
     for (;;) {
       setAndamento(antes < 0 ? `${total} fotos prontas. Montando o ZIP…` : `Montando o ZIP: ${antes}%`);
       const r = await api('entrega_zip', { id });
@@ -116,7 +128,10 @@ export const EntregaPainel: React.FC<{
       if (parado) await new Promise((ok) => setTimeout(ok, 4000));
       antes = Math.max(antes, feito);
     }
-    setMsg(`Pronto: ${total} foto${total === 1 ? '' : 's'} e o ZIP. Confira, escolha o prazo e libere para o cliente.`);
+    } catch (err: any) {
+      throw new Error(`${err.message} Se não resolver: compacte as fotos no computador, coloque o ZIP na pasta “Entrega” e toque em “Liberar para o cliente”.${aviso}`);
+    }
+    setMsg(`Pronto: ${total} foto${total === 1 ? '' : 's'} e o ZIP. Confira, escolha o prazo e libere para o cliente.${aviso}`);
   };
   const buscarNoDrive = (pastaId?: string) => fazer('buscar', async () => {
     setSobras([]);
@@ -217,7 +232,12 @@ O “Tratamento” fica sem elas, sem criar cópia. A “Escolha” não é mexi
   });
 
   const liberar = () => fazer('liberar', async () => {
-    atualizar((await api('entrega_liberar', { id, dias })).entrega);
+    const avisos = [
+      e?.soPrevias ? `${e.impedimento} O cliente vê um quadro “Sem prévia” nelas, mas baixa o original normalmente.` : '',
+      !e?.arquivos.some((a) => a.tipo === 'zip') ? 'Não há ZIP: o cliente baixa as fotos uma por uma. (Se você acabou de colocar um ZIP na “Entrega”, ele entra agora.)' : '',
+    ].filter(Boolean);
+    if (avisos.length && !confirm(`${avisos.join('\n\n')}\n\nLiberar assim mesmo?`)) return;
+    atualizar((await api('entrega_liberar', { id, dias, mesmo_assim: !!e?.soPrevias })).entrega);
     setSobras([]); setAvisoEmail('');
     setMsg('Download liberado. Agora envie para o cliente pelo WhatsApp ou por e-mail.');
     onMudou();
@@ -301,7 +321,7 @@ Mac Frois` : '';
             {fotos.length} foto{fotos.length === 1 ? '' : 's'}{salas > 0 && ` · ${salas} sala${salas > 1 ? 's' : ''}`}
             {zips.length ? ` · ZIP: ${zips.map((z) => `${z.nome} (${tamanho(z.tamanho)})`).join(', ')}` : ''}
           </p>
-          {!zips.length && <p className="text-xs text-amber-300 mt-1">Ainda sem ZIP: sem ele o botão “Baixar todas” não aparece para o cliente.</p>}
+          {!zips.length && <p className="text-xs text-amber-300 mt-1">Ainda sem ZIP. Toque em “Buscar e preparar”. Se ele falhar, coloque um ZIP seu na pasta “Entrega”, ou libere assim: o cliente baixa uma por uma.</p>}
           {e.amostras.length > 0 && (
             <div className="mt-4 flex gap-2 overflow-x-auto">{e.amostras.map((a, i) => <img key={i} src={a} alt="" loading="lazy" className="h-20 w-auto bg-zinc-900" />)}</div>
           )}
@@ -381,7 +401,7 @@ Mac Frois` : '';
                   <button key={p} type="button" aria-pressed={dias === p} onClick={() => setDias(p)}
                     className={`px-3 py-2 text-xs border ${dias === p ? 'border-[#d4a54a] bg-[#d4a54a] text-black' : 'border-zinc-700 text-zinc-300 hover:border-[#d4a54a]'}`}>{p} dias</button>
                 ))}
-                <button className={botao} disabled={!!e.impedimento || !!indo || status === 'rascunho' || status === 'arquivada'} onClick={liberar}>
+                <button className={botao} disabled={(!!e.impedimento && !e.soPrevias) || !!indo || status === 'rascunho' || status === 'arquivada'} onClick={liberar}>
                   {indo === 'liberar' ? <><Loader2 size={14} className="animate-spin" /> Liberando…</> : 'Liberar para o cliente'}
                 </button>
               </div>

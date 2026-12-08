@@ -1,6 +1,6 @@
 // Ações da Entrega no painel (/api/estudio). Só chegam aqui com a sessão do Mac já conferida.
 import {
-  chaveEntrega, chavesDaEntrega, driveConfigurado, guardaVencida, idDrive, impedimento, juntarArquivos, pedirDrive, semTabela, medidasJpeg,
+  chaveEntrega, chavesDaEntrega, driveConfigurado, guardaVencida, idDrive, impedimento, juntarArquivos, pedirDrive, semTabela, medidasJpeg, emJpeg,
   type ArquivoEntrega, type LinhaEntrega,
 } from './entregas.js';
 import { chaveFoto } from './base.js';
@@ -66,6 +66,7 @@ const resumo = async (s: Servicos, linha: LinhaEntrega | null) => {
   const fotos = linha.arquivos.filter((a) => a.tipo === 'foto');
   return {
     ...linha, guardaVencida: guardaVencida(linha), impedimento: impedimento(linha.arquivos),
+    soPrevias: !!impedimento(linha.arquivos) && !impedimento(linha.arquivos.map((a) => ({ ...a, previa: true }))),
     amostras: await Promise.all(fotos.filter((a) => a.previa).slice(0, 12).map((a) => s.linkLeitura(chaveEntrega(linha.galeria_id, 'm', a.id)))),
   };
 };
@@ -155,22 +156,32 @@ export const acaoEntrega = async (acao: string, galeriaId: string, corpo: any, s
   if (acao === 'entrega_copias') {
     if (linha.status === 'liberada') throw new Recusa(409, 'Encerre a entrega atual antes de mexer na pasta.');
     if (guardaVencida(linha)) throw new Recusa(409, FIM_DA_GUARDA);
-    const falta = [...fotosPorId.values()].filter((a) => !a.previa).slice(0, 6);
+    // "pular": fotos que já falharam nesta rodada, para uma foto com problema não travar as outras.
+    const pular = new Set<string>(Array.isArray(corpo.pular) ? corpo.pular.map(String) : []);
+    const pendentes = () => [...fotosPorId.values()].filter((a) => !a.previa && !pular.has(a.id));
+    const falta = pendentes().slice(0, 6);
+    const falhas: { id: string; nome: string; motivo: string }[] = [];
     if (falta.length) {
       const copias = await chamar<{ id: string; grande: string; mini: string }[]>('miniaturas', { pasta: linha.pasta_id, ids: falta.map((a) => a.id) });
       const gravarCopia = gravadorDeCopias(s);
       await Promise.all(copias.map(async (c) => {
         const foto = fotosPorId.get(c.id);
         if (!foto) return;
-        const grande = Buffer.from(c.grande, 'base64'), mini = Buffer.from(c.mini, 'base64');
-        const medidas = medidasJpeg(grande);
-        if (!medidas || !medidasJpeg(mini)) throw new Recusa(502, `O Drive não devolveu uma imagem válida para ${foto.nome}.`);
-        await Promise.all([gravarCopia(chaveEntrega(galeriaId, 'p', c.id), grande), gravarCopia(chaveEntrega(galeriaId, 'm', c.id), mini)]);
-        Object.assign(foto, { previa: true, ...medidas });
+        try {
+          const grande = await emJpeg(Buffer.from(c.grande, 'base64')), mini = await emJpeg(Buffer.from(c.mini, 'base64'));
+          const medidas = grande && medidasJpeg(grande);
+          if (!grande || !mini || !medidas) throw new Error('O Drive não devolveu uma imagem válida.');
+          await Promise.all([gravarCopia(chaveEntrega(galeriaId, 'p', c.id), grande), gravarCopia(chaveEntrega(galeriaId, 'm', c.id), mini)]);
+          Object.assign(foto, { previa: true, ...medidas });
+        } catch (e: any) {
+          console.error('[entrega] cópia', foto.nome, e.message);
+          falhas.push({ id: c.id, nome: foto.nome, motivo: e.message });
+          pular.add(c.id);
+        }
       }));
       await gravar(s.banco.from('entregas').update({ arquivos: linha.arquivos }).eq('galeria_id', galeriaId));
     }
-    return { entrega: await resumo(s, linha), faltam: [...fotosPorId.values()].filter((a) => !a.previa).length };
+    return { entrega: await resumo(s, linha), faltam: pendentes().length, falhas };
   }
 
   // Um passo do ZIP. Quando fica pronto, a pasta é relida para ele entrar na entrega.
@@ -212,7 +223,8 @@ export const acaoEntrega = async (acao: string, galeriaId: string, corpo: any, s
     // Relê a pasta na hora: o que o cliente baixa precisa ser o que está sendo mostrado.
     const d = await chamar<{ arquivos: ArquivoEntrega[] }>('conferir', { pasta: linha.pasta_id });
     const arquivos = juntarArquivos(d.arquivos, linha.arquivos);
-    const falta = impedimento(arquivos);
+    // Sem a cópia de exibição o download continua funcionando: o Mac pode liberar assim mesmo, se confirmar.
+    const falta = impedimento(corpo.mesmo_assim === true ? arquivos.map((a) => ({ ...a, previa: true })) : arquivos);
     if (falta) {
       if (linha.status !== 'liberada') await gravar(s.banco.from('entregas').update({ arquivos }).eq('galeria_id', galeriaId));
       throw new Recusa(409, `${falta} Releia a pasta e confira.`);

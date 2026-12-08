@@ -124,11 +124,10 @@ export const Exposicao: React.FC<{ d: DadosEntrega; extra?: React.ReactNode; aoB
     abrir: (f) => setAberta(FOTOS.findIndex((x) => x.id === f.id)),
   };
 
-  const baixarMarcadas = async () => {
+  const baixarMarcadas = async (lista = FOTOS.filter((f) => marcadas.has(f.id))) => {
     if (andamento) return;
-    const lista = FOTOS.filter((f) => marcadas.has(f.id));
     for (const [i, f] of lista.entries()) {
-      setAndamento({ texto: 'Baixando as selecionadas', feitas: i + 1, total: lista.length });
+      setAndamento({ texto: 'Baixando as fotos', feitas: i + 1, total: lista.length });
       baixarUmaDeVarias(f); anotar(f.id);
       await esperar(d.zips ? 1200 : 700);
     }
@@ -168,6 +167,7 @@ export const Exposicao: React.FC<{ d: DadosEntrega; extra?: React.ReactNode; aoB
         <p className="md:hidden mt-3 inline-flex items-center gap-2 text-xs text-[#f0cf86]"><Clock size={13} /> Baixe até {dataCurta(d.ate)}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {!d.zips && <button className="ent-botao" onClick={baixarTodas} disabled={!!andamento}><FolderDown size={15} /> Baixar todas em uma pasta</button>}
+          {d.zips?.length === 0 && <button className="ent-botao" onClick={() => baixarMarcadas(FOTOS)} disabled={!!andamento}><FolderDown size={15} /> Baixar todas, uma por uma</button>}
           {d.zips?.map((z) => (
             <a key={z.url} className="ent-botao" href={z.url} rel="noreferrer" onClick={() => aoBaixar?.(['zip'])}>
               <FolderDown size={15} /> {d.zips!.length > 1 ? z.nome.replace(/\.zip$/i, '') : 'Baixar todas em um arquivo'} · {peso(z.tamanho)}
@@ -224,7 +224,7 @@ export const Exposicao: React.FC<{ d: DadosEntrega; extra?: React.ReactNode; aoB
           ) : (
             <>
               <p className="text-sm text-white"><b className="text-[#f0cf86]">{marcadas.size}</b> selecionada{marcadas.size > 1 ? 's' : ''}</p>
-              <button className="ent-botao" onClick={baixarMarcadas}><Download size={15} /> Baixar selecionadas</button>
+              <button className="ent-botao" onClick={() => baixarMarcadas()}><Download size={15} /> Baixar selecionadas</button>
               <button className="ent-icone" onClick={() => setMarcadas(new Set())} aria-label="Limpar seleção"><X size={17} /></button>
             </>
           )}

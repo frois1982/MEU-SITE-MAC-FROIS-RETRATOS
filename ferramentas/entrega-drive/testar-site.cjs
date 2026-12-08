@@ -278,7 +278,9 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
       if (acao === 'zip') return { pronto: ++passosDoZip > 1, enviado: passosDoZip * 50, total: 100 };
       return real(acao, d);
     };
-    ruim = true; await recusa(c.fazer('entrega_copias'), 502, /imagem válida/); assert.equal(gravadas.length, 0); ruim = false;
+    ruim = true;
+    const mal = await c.fazer('entrega_copias'); assert.equal(gravadas.length, 0); ruim = false;
+    assert.deepEqual(mal.falhas.map((x) => x.motivo), Array(2).fill('O Drive não devolveu uma imagem válida.')); assert.equal(mal.faltam, 0, 'as que falharam não são pedidas de novo na mesma rodada');
     const r = await c.fazer('entrega_copias');
     assert.equal(r.faltam, 0); assert.equal(gravadas.length, 4); assert.ok(gravadas.every((k) => k.startsWith('g/g1/e/')));
     const foto = c.banco.tabelas.entregas[0].arquivos.find((a) => a.tipo === 'foto');
@@ -290,6 +292,34 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     assert.ok(dois.entrega.arquivos.some((a) => a.nome === 'Maria - fotos em alta.zip')); assert.equal(dois.entrega.impedimento, null);
     await c.fazer('entrega_liberar', { dias: 5 });
     for (const acao of ['entrega_copias', 'entrega_zip']) await recusa(c.fazer(acao), 409, /Encerre/);
+  });
+
+  await caso('cópia que o Drive devolve em WebP é guardada como JPG', async () => {
+    const sharp = require('sharp');
+    const webp = (await sharp({ create: { width: 1440, height: 1440, channels: 3, background: '#777' } }).webp().toBuffer()).toString('base64');
+    const c = cenario(); await c.fazer('entrega_pasta', { pasta_id: PASTA });
+    const gravadas = [], real = c.s.drive;
+    c.s.gravarCopia = async (chave, dados) => { gravadas.push(dados); };
+    c.s.drive = async (acao, d) => (acao === 'miniaturas' ? d.ids.map((id) => ({ id, grande: webp, mini: webp })) : real(acao, d));
+    const r = await c.fazer('entrega_copias');
+    assert.deepEqual([r.faltam, r.falhas.length, gravadas.length], [0, 0, 4]);
+    assert.ok(gravadas.every((b) => b[0] === 0xff && b[1] === 0xd8));
+    assert.equal(r.entrega.impedimento, null);
+  });
+
+  await caso('uma foto sem cópia não trava as outras, e dá para liberar assim mesmo', async () => {
+    const c = cenario(); await c.fazer('entrega_pasta', { pasta_id: PASTA });
+    const real = c.s.drive;
+    c.s.gravarCopia = async () => {};
+    c.s.drive = async (acao, d) => (acao === 'miniaturas' ? d.ids.map((id) => ({ id, grande: id === ID('f2') ? 'eA==' : jpeg(2048, 1365), mini: jpeg(640, 427) })) : real(acao, d));
+    const r = await c.fazer('entrega_copias');
+    assert.equal(r.falhas.length, 1); assert.equal(r.entrega.soPrevias, true); assert.match(r.entrega.impedimento, /1 foto/);
+    await recusa(c.fazer('entrega_liberar', { dias: 5 }), 409, /cópia de exibição/);
+    await c.fazer('entrega_liberar', { dias: 5, mesmo_assim: true });
+    const visto = await cliente(c);
+    assert.equal(visto.fotos.length, 2, 'o cliente recebe todas');
+    const sem = visto.fotos.find((x) => x.id === ID('f2'));
+    assert.ok(sem.mini.startsWith('data:image/svg+xml') && sem.baixar.includes(ID('f2')));
   });
 
   await caso('reler a mesma pasta não zera os 90 dias; vencida a guarda, não dá para reabrir', async () => {

@@ -91,6 +91,21 @@ export const medidasJpeg = (b: Uint8Array) => {
   return null;
 };
 
+/**
+ * A cópia de exibição sempre em JPG. Há arquivo chamado ".jpg" que por dentro é WebP ou PNG (foto salva de aplicativo),
+ * e o Drive devolve a cópia no formato de dentro. null = não é uma imagem.
+ */
+export const emJpeg = async (dados: Buffer): Promise<Buffer | null> => {
+  if (medidasJpeg(dados)) return dados;
+  try {
+    const { default: sharp } = await import('sharp');
+    return await sharp(dados).rotate().flatten({ background: '#000' }).jpeg({ quality: 86 }).toBuffer();
+  } catch { return null; }
+};
+
+/** Quadro mostrado ao cliente quando a foto ficou sem cópia de exibição: o download do original funciona igual. */
+export const SEM_PREVIA = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect width="100%" height="100%" fill="#18181b"/><g fill="#d4d4d8" font-family="sans-serif" font-size="40" text-anchor="middle"><text x="400" y="480">Sem prévia</text><text x="400" y="545">Baixe para ver a foto</text></g></svg>')}`;
+
 /** Nomes de foto repetidos na mesma entrega impedem casar cada cópia com o original. */
 export const nomesRepetidos = (arquivos: ArquivoEntrega[]) => {
   const vistos = new Set<string>(), repetidos = new Set<string>();
@@ -150,10 +165,10 @@ export const entregaDoCliente = async (
 ) => {
   if (!linha || linha.status === 'preparando') return null;
   if (linha.status !== 'liberada' || !linha.expira_em || !(agora < Date.parse(linha.expira_em))) return { encerrada: true as const };
-  const fotos = await Promise.all(linha.arquivos.filter((a) => a.tipo === 'foto' && a.previa).map(async (a) => ({
+  const fotos = await Promise.all(linha.arquivos.filter((a) => a.tipo === 'foto').map(async (a) => ({
     id: a.id, nome: a.nome, sala: a.sala, baixar: linkDownload(a.id),
-    grande: await linkLeitura(chaveEntrega(linha.galeria_id, 'p', a.id)),
-    mini: await linkLeitura(chaveEntrega(linha.galeria_id, 'm', a.id)),
+    grande: a.previa ? await linkLeitura(chaveEntrega(linha.galeria_id, 'p', a.id)) : SEM_PREVIA,
+    mini: a.previa ? await linkLeitura(chaveEntrega(linha.galeria_id, 'm', a.id)) : SEM_PREVIA,
   })));
   return {
     encerrada: false as const, liberadaEm: linha.liberada_em, ate: linha.expira_em, apagarEm: linha.apagar_em, fotos,
