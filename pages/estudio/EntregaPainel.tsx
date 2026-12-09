@@ -252,7 +252,7 @@ O “Tratamento” fica sem elas, sem criar cópia. A “Escolha” não é mexi
   const zips = e?.arquivos.filter((a) => a.tipo === 'zip') ?? [];
   const prontas = fotos.filter((a) => a.previa).length;
   const salas = new Set(fotos.map((a) => a.sala).filter(Boolean)).size;
-  const mensagem = e?.expira_em ? `Olá, ${cliente.split(' ')[0]}! ✨ Suas fotos tratadas estão prontas.
+  const mensagem = e?.expira_em ? `Olá, ${cliente.split(' ')[0]}! Suas fotos tratadas estão prontas.
 
 Toque no link para ver e baixar:
 ${linkCliente}

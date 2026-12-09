@@ -449,7 +449,7 @@ const Detalhe: React.FC<{ id: string }> = ({ id }) => {
   const mudar = async (campos: Record<string, unknown>) => { await api('atualizar', { id, ...campos }); carregar(); };
   const linkCliente = g.codigo_acesso ? `${link}?acesso=${g.codigo_acesso}` : link;
   const primeiroNome = g.cliente_nome.split(' ')[0];
-  const mensagemWhats = `Olá, ${primeiroNome}! ✨ Suas fotos estão prontas para você escolher.
+  const mensagemWhats = `Olá, ${primeiroNome}! Suas fotos estão prontas para você escolher.
 
 É só tocar no link:
 ${linkCliente}
