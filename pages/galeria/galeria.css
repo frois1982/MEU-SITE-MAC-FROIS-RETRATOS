@@ -5,8 +5,11 @@
 .gal-caps { font-size: 10px; letter-spacing: .42em; text-transform: uppercase; }
 
 /* ——— Abertura ——— */
-.ab-foto { position: absolute; inset: 0; background-size: cover; background-position: center 25%; opacity: 0; filter: blur(18px) brightness(.5); transform: scale(1.18); transition: opacity 2.6s ease, filter 3.4s ease, transform 9s cubic-bezier(.2,.6,.2,1); }
-.ab-on .ab-foto { opacity: 1; filter: blur(0) brightness(.62); transform: scale(1.02); }
+/* A melhor foto aparece já na tela do convite, atrás do nome, e vai se aproximando bem devagar (não para quando o cliente entra). */
+.ab-foto { position: absolute; inset: 0; background-size: cover; background-position: center 25%; opacity: 0; filter: blur(14px) brightness(.55); transform: scale(1); animation: ab-foto-entra 3s ease .2s forwards, ab-foto-zoom 60s linear forwards; will-change: transform; }
+@keyframes ab-foto-entra { to { opacity: 1; filter: blur(0) brightness(.66); } }
+@keyframes ab-foto-zoom { from { transform: scale(1); } to { transform: scale(1.22); } }
+@media (prefers-reduced-motion: reduce) { .ab-foto { animation: ab-foto-entra 3s ease .2s forwards; } }
 .ab-veu { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,.85) 100%), linear-gradient(to bottom, rgba(0,0,0,.3), rgba(0,0,0,.1) 40%, rgba(0,0,0,.9)); }
 .ab-surge { opacity: 0; transform: translateY(14px); animation: ab-surge 1.6s cubic-bezier(.2,.7,.2,1) forwards; }
 @keyframes ab-surge { to { opacity: 1; transform: none; } }
