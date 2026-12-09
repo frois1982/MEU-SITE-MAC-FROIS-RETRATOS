@@ -51,6 +51,21 @@
 .vivo-luz { position: absolute; inset: 0; background: radial-gradient(380px circle at var(--px) var(--py), rgba(212,165,74,.13), transparent 70%); }
 .vivo-brilhos i { position: absolute; width: 3px; height: 3px; border-radius: 99px; background: #f0cf86; box-shadow: 0 0 8px #d4a54a; opacity: 0; animation: vivo-sobe 12s linear infinite; }
 @keyframes vivo-sobe { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .55; } 80% { opacity: .15; } 100% { transform: translate(24px, -260px); opacity: 0; } }
+/* Brasas da tela de entrada: i sobe e some; b balança, pisca e esfria (amarelo claro, laranja, vermelho) */
+.entrar-faiscas { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.entrar-recorte { -webkit-mask: url(/sobre/mac-silhueta.svg) 50% 20% / cover no-repeat; mask: url(/sobre/mac-silhueta.svg) 50% 20% / cover no-repeat; }
+.entrar-faiscas i { position: absolute; bottom: -12px; width: var(--tam); height: var(--tam); opacity: 0; animation: entrar-sobe var(--dur) cubic-bezier(.3,.1,.5,1) infinite; }
+.entrar-faiscas b { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff1b8;
+  animation: entrar-bal var(--balt) ease-in-out infinite alternate, entrar-esfria var(--dur) linear infinite, entrar-pisca var(--pisca) steps(1, end) infinite; }
+@keyframes entrar-sobe { 0% { transform: translate(0, 0) scale(1); opacity: 0; } 9% { opacity: var(--forca); } 70% { opacity: calc(var(--forca) * .45); } 100% { transform: translate(var(--vai), var(--alt, -110svh)) scale(.35); opacity: 0; } }
+@keyframes entrar-bal { from { translate: calc(var(--bal) * -1) 0; } to { translate: var(--bal) 0; } }
+@keyframes entrar-esfria {
+  0% { background: #fff4c8; box-shadow: 0 0 6px 1px #ffd36b, 0 0 14px 3px rgba(255,140,40,.55); }
+  35% { background: #ffb347; box-shadow: 0 0 6px 1px #ff9a2e, 0 0 12px 3px rgba(255,100,20,.45); }
+  75% { background: #ff6a1a; box-shadow: 0 0 5px 1px #ff5a10, 0 0 10px 2px rgba(220,60,10,.35); }
+  100% { background: #b8300c; box-shadow: 0 0 4px 1px #a02808; }
+}
+@keyframes entrar-pisca { 0% { filter: brightness(1); } 30% { filter: brightness(.55); } 55% { filter: brightness(1.35); } 80% { filter: brightness(.8); } }
 .vivo-surge { animation: enviada-linha .8s cubic-bezier(.2,.7,.2,1) both; }
 
 .cartao-vivo { border: 1px solid rgba(255,255,255,.09); background: rgba(0,0,0,.55); backdrop-filter: blur(10px); transition: transform .3s, border-color .3s, background .3s; }
@@ -62,7 +77,7 @@
 .linha-viva:hover { background-color: rgba(212,165,74,.07); box-shadow: inset 3px 0 0 #d4a54a; }
 
 @media (prefers-reduced-motion: reduce) {
-  .vivo-brilhos { display: none; }
+  .vivo-brilhos, .entrar-faiscas { display: none; }
   .vivo-desfoque, .vivo-retrato, .vivo-foto, .cartao-vivo { transition: none !important; }
   .vivo-surge,
   .fundo-foto, .aviso-selecao, .linha-nova, .enviada, .enviada * { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }

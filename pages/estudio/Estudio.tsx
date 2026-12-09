@@ -1,9 +1,10 @@
 // Painel do Mac: entrar, criar galerias, enviar as prévias da pré-curadoria, acompanhar seleções e pedidos.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, Loader2, LogOut, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, Loader2, LogOut, Plus, Search, Trash2, Upload, Volume2, VolumeX, X } from 'lucide-react';
 import { api, botao, botaoLinha, campo, linkEstavel, linkWhats } from './comum';
 import { Cabecalho, Cartoes, FundoVivo, Mini, simples } from './Painel';
+import { criarFogo, Fogo } from './fogo';
 import { Clientes } from './Clientes';
 import { Entregas } from './Entregas';
 import { MenuGaleria } from './MenuGaleria';
@@ -28,16 +29,101 @@ const Selo: React.FC<{ s: string }> = ({ s }) => {
   const [t, c] = STATUS[s] ?? [s, 'text-zinc-400 border-zinc-700'];
   return <span className={`inline-block border px-2 py-0.5 text-[10px] uppercase tracking-[0.15em] ${c}`}>{t}</span>;
 };
+/* Brasas da tela de entrada: nascem quentes embaixo, sobem balançando com o ar, piscam e esfriam até sumir. */
+const FAISCAS = Array.from({ length: 76 }, (_, i) => {
+  const r = (n: number) => ((i * n) % 97) / 97;   // números fixos espalhados: sem sorteio, o desenho não muda a cada render
+  // as pares sobem do pé da tela (lado esquerdo e meio); as ímpares nascem atrás do ombro direito, na altura do terno
+  const direita = i % 2 === 1;
+  const extremo = i % 4 === 3;                     // metade das da direita fica na faixa final da tela
+  const base = direita ? 26 + r(61) * 18 : 0;      // % de baixo onde a brasa nasce
+  const subida = 112 - base;                        // quanto ela sobe (em % da altura da tela)
+  const dur = (22 + r(71) * 24) * (subida / 112);   // mesma velocidade, qualquer que seja o ponto de partida
+  return { left: `${direita ? extremo ? 85 + (i * 7 + r(17) * 5) % 14 : 58 + (i * 13 + r(17) * 9) % 26 : (i * 23 + r(13) * 17) % 58}%`, ...(direita ? { bottom: `${base.toFixed(1)}%` } : {}),
+    '--tam': `${(2.4 + r(31) * r(31) * 5).toFixed(1)}px`, '--forca': (0.45 + r(53) * 0.55).toFixed(2),
+    '--dur': `${dur.toFixed(1)}s`, '--alt': `-${subida.toFixed(0)}svh`, '--vai': `${((r(89) - 0.35) * 120).toFixed(0)}px`, '--bal': `${(14 + r(37) * 34).toFixed(0)}px`,
+    '--balt': `${(4.5 + r(19) * 5).toFixed(1)}s`, '--pisca': `${(0.7 + r(43) * 1).toFixed(2)}s`, animationDelay: `-${(r(7) * dur).toFixed(1)}s` } as React.CSSProperties;
+});
+
 /* ——— Entrar ——— */
 const Entrar: React.FC<{ onOk: () => void }> = ({ onOk }) => {
   const [senha, setSenha] = useState('');
   const [msg, setMsg] = useState('');
   const [indo, setIndo] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+  // Som de fogueira tranquila: liga no primeiro toque ou tecla (o navegador não deixa tocar antes) e tem botão para silenciar.
+  const fogo = useRef<Fogo | null>(null);
+  const [tocando, setTocando] = useState(false);
+  const preferencia = () => { try { return localStorage.getItem('estudio-som') !== 'mudo'; } catch { return true; } };
+  const guardar = (ligado: boolean) => { try { localStorage.setItem('estudio-som', ligado ? 'ligado' : 'mudo'); } catch { /* sem storage */ } };
+  useEffect(() => {
+    const f = criarFogo();
+    fogo.current = f;
+    if (!f) return;
+    const primeiro = (e: Event) => {
+      if ((e.target as HTMLElement | null)?.closest?.('[data-som]') || !preferencia()) return;
+      f.ligar().then(() => { setTocando(f.tocando()); if (f.tocando()) tirar(); }).catch(() => {});
+    };
+    const eventos = ['pointerdown', 'keydown', 'touchstart'] as const;
+    const tirar = () => eventos.forEach((n) => window.removeEventListener(n, primeiro));
+    eventos.forEach((n) => window.addEventListener(n, primeiro));
+    return () => { tirar(); f.fechar(); fogo.current = null; };
+  }, []);
+  const alternarSom = async () => {
+    const f = fogo.current;
+    if (!f) return;
+    if (tocando) { f.desligar(); guardar(false); setTocando(false); }
+    else { try { await f.ligar(); guardar(true); setTocando(f.tocando()); } catch { /* o navegador recusou */ } }
+  };
+  // Sopro: ao passar o mouse (ou o dedo), as brasas perto dele são empurradas para o lado em que ele vai e depois voltam devagar.
+  useEffect(() => {
+    const el = raiz.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const brasas = Array.from(el.querySelectorAll('.entrar-faiscas i')) as HTMLElement[];
+    const desvio = brasas.map(() => ({ x: 0, y: 0 }));
+    let raf = 0, mx = 0, my = 0, ultimo = 0, vx = 0, vy = 0;
+    const limite = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+    const passo = () => {
+      raf = 0;
+      const soprando = performance.now() - ultimo < 150;
+      let energia = 0;
+      brasas.forEach((b, i) => {
+        const o = desvio[i];
+        if (soprando) {
+          const r = b.getBoundingClientRect();
+          const p = Math.max(0, 1 - Math.hypot(r.left - mx, r.top - my) / 300);
+          const f = p * p * (0.55 + (i % 5) * 0.14);   // cada brasa é mais ou menos leve
+          o.x += vx * f * 0.8; o.y += vy * f * 0.8;
+        }
+        o.x = limite(o.x * 0.985, 180); o.y = limite(o.y * 0.985, 180);   // volta devagar
+        b.style.translate = `${o.x.toFixed(1)}px ${o.y.toFixed(1)}px`;
+        energia += Math.abs(o.x) + Math.abs(o.y);
+      });
+      vx *= 0.82; vy *= 0.82;
+      if (soprando || energia > 1) raf = requestAnimationFrame(passo);
+    };
+    const mover = (e: PointerEvent) => {
+      mx = e.clientX; my = e.clientY; ultimo = performance.now();
+      vx = limite(vx + e.movementX * 0.35, 30); vy = limite(vy + e.movementY * 0.35, 30);
+      if (!raf) raf = requestAnimationFrame(passo);
+    };
+    window.addEventListener('pointermove', mover, { passive: true });
+    return () => { window.removeEventListener('pointermove', mover); cancelAnimationFrame(raf); };
+  }, []);
   return (
-    <div className="relative min-h-[100svh] overflow-hidden bg-black">
+    <div ref={raiz} className="relative min-h-[100svh] overflow-hidden bg-black">
       {/* Retrato em tela cheia: à direita no computador, ao fundo no celular */}
       <div className="absolute inset-y-0 right-0 w-full md:w-[68%] bg-cover" style={{ backgroundImage: 'url(/sobre/mac-frois-1080.webp)', backgroundPosition: '50% 20%' }} aria-hidden="true" />
+      {/* As brasas ficam ENTRE o fundo e uma cópia recortada do retrato: assim elas parecem sair de trás dele e nunca passam no rosto */}
+      {/* Ordem das camadas: retrato, degradê escuro, brasas (por cima do degradê, para brilharem), retrato recortado (com o mesmo degradê dentro, para combinar) */}
       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/20 md:bg-gradient-to-r md:from-black md:from-30% md:via-black/60 md:via-50% md:to-transparent" />
+      <div className="entrar-faiscas" aria-hidden="true">{FAISCAS.map((s, i) => <i key={i} style={s}><b /></i>)}</div>
+      <div className="entrar-recorte absolute inset-y-0 right-0 w-full md:w-[68%] bg-cover" style={{ backgroundImage: 'url(/sobre/mac-frois-1080.webp)', backgroundPosition: '50% 20%' }} aria-hidden="true">
+        {/* a tela inteira, ancorada à direita: no computador a caixa do retrato tem 68% da largura, então o degradê mede 147% dela */}
+        <div className="absolute inset-y-0 right-0 w-full md:w-[147.06%] bg-gradient-to-t from-black via-black/70 to-black/20 md:bg-gradient-to-r md:from-black md:from-30% md:via-black/60 md:via-50% md:to-transparent" />
+      </div>
+      <button type="button" data-som onClick={alternarSom} className="absolute top-4 right-4 z-10 inline-flex items-center gap-2 border border-zinc-800 bg-black/50 px-3 py-2 text-[10px] uppercase tracking-[0.2em] text-zinc-400 backdrop-blur hover:text-white hover:border-[#d4a54a]" aria-label={tocando ? 'Silenciar o som da brasa' : 'Ligar o som da brasa'}>
+        {tocando ? <Volume2 size={14} /> : <VolumeX size={14} />} <span className="hidden sm:inline">{tocando ? 'Som ligado' : 'Ligar som'}</span>
+      </button>
       <div className="relative min-h-[100svh] max-w-6xl mx-auto px-6 md:px-8 flex items-end md:items-center pb-14 md:pb-0">
         <form className="w-full max-w-sm mx-auto md:mx-0" onSubmit={async (e) => {
           e.preventDefault(); setIndo(true); setMsg('');
