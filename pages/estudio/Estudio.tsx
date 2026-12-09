@@ -13,7 +13,7 @@ import { EditarPrazo, AtalhosPrazo, PrazoEntrega } from './Prazo';
 import { RegistrarEscolha } from './RegistrarEscolha';
 import { Enviada } from './Enviada';
 import { Selecionadas, TodasAsFotos } from './Fotos';
-import { PuxarDaEscolha, SepararEscolhidas } from './FotosDrive';
+import { PuxarDaEscolha, RefazerPrevias, SepararEscolhidas } from './FotosDrive';
 import './estudio.css';
 
 const brl = (v: number) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -597,7 +597,7 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
       )}
 
       <TodasAsFotos key={id} fotos={d.fotos} selecionadas={d.selecionadas} capaId={g.capa_foto_id} podeRemover={g.status !== 'selecao_finalizada'}
-        envio={['rascunho', 'enviada'].includes(g.status) ? <><PuxarDaEscolha id={id} onFim={carregar} /><Envio id={id} onFim={carregar} /></> : undefined}
+        envio={['rascunho', 'enviada'].includes(g.status) ? <><PuxarDaEscolha id={id} onFim={carregar} />{d.fotos.length > 0 && <RefazerPrevias id={id} onFim={carregar} />}<Envio id={id} onFim={carregar} /></> : undefined}
         onCapa={(fotoId) => mudar({ capa_foto_id: fotoId })}
         onRemover={async (f) => { if (confirm(`Remover ${f.arquivo} da galeria?`)) { await api('remover_foto', { foto_id: f.id }); carregar(); } }} />
 

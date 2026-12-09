@@ -377,6 +377,32 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     assert.ok([...c.m.itens.values()].every((x) => x.acesso === 'PRIVATE'));
   });
 
+  await caso('refazer prévias: troca só a prévia grande de cada foto, em lotes, sem mexer em escolhas, capa e ordem', async () => {
+    const c = ensaio(NOMES);
+    await c.importarTudo();
+    c.banco.tabelas.selecoes = [{ galeria_id: 'g3', foto_id: c.daGaleria()[2].id }];
+    const antes = c.daGaleria().map((f) => [f.id, f.arquivo, f.ordem, f.chave_r2]);
+    const capa = c.galeria.capa_foto_id; c.gravadas.length = 0;
+    const a = await c.rodar('drive_refazer', { desde: 0 });
+    assert.deepEqual([a.refeitas, a.proximo, a.total, a.naoAchadas.length], [6, 6, 7, 0]);
+    const b = await c.rodar('drive_refazer', { desde: a.proximo });
+    assert.deepEqual([b.refeitas, b.proximo], [1, null]);
+    assert.equal(c.gravadas.length, 7); assert.ok(c.gravadas.every((k) => k.includes('/p/')), 'só a prévia grande é regravada');
+    assert.deepEqual(c.daGaleria().map((f) => [f.id, f.arquivo, f.ordem, f.chave_r2]), antes);
+    assert.equal(c.galeria.capa_foto_id, capa); assert.equal(c.banco.tabelas.selecoes.length, 1);
+  });
+
+  await caso('refazer prévias: foto que sumiu da Escolha fica como está e é avisada; guarda vencida e arquivada recusam', async () => {
+    const c = ensaio(NOMES.slice(0, 3));
+    await c.importarTudo(); c.gravadas.length = 0;
+    const sumida = [...c.m.itens.values()].find((x) => x.nome === NOMES[1]); c.m.itens.delete(sumida.id);
+    const r = await c.rodar('drive_refazer', {});
+    assert.deepEqual([r.refeitas, r.naoAchadas], [2, [NOMES[1]]]); assert.equal(c.gravadas.length, 2);
+    c.galeria.status = 'arquivada'; await recusa(c.rodar('drive_refazer', {}), 409, /arquivada/);
+    c.galeria.status = 'enviada'; c.daGaleria()[0].chave_r2 = '';
+    await recusa(c.rodar('drive_refazer', {}), 409, /guarda/);
+  });
+
   await caso('puxar da Escolha: foto que já está na galeria não repete; foto nova entra no fim', async () => {
     const c = ensaio(NOMES.slice(0, 3));
     c.banco.tabelas.fotos.push({ id: 'manual', galeria_id: 'g3', arquivo: NOMES[1].toUpperCase(), chave_r2: 'x', ordem: 0 });

@@ -1,5 +1,6 @@
 // "Escolha" e "Tratamento" no Drive, pelo painel (/api/estudio, ?acao=drive_...). Só chega aqui com a sessão do Mac.
 //   drive_importar: monta a galeria de seleção a partir das fotos da "Escolha", algumas por pedido.
+//   drive_refazer: refaz as prévias das fotos que já estão na galeria (ex.: para tirar a marca d'água antiga), aos poucos.
 //   drive_separar: copia os originais escolhidos para o "Tratamento".
 //   drive_tratamento / drive_mover: contam e passam as fotos tratadas do "Tratamento" para a "Entrega".
 import { driveConfigurado, idDrive, medidasJpeg, pedirDrive, semTabela } from './entregas.js';
@@ -8,7 +9,7 @@ import { chaveFoto } from './base.js';
 import { marcarSelecao } from './marca-dagua.js';
 
 const FOTOS_POR_PASSO = 6;
-const ACOES = ['drive_importar', 'drive_separar', 'drive_tratamento', 'drive_mover'];
+const ACOES = ['drive_importar', 'drive_refazer', 'drive_separar', 'drive_tratamento', 'drive_mover'];
 const MAX_DA_GALERIA = 1000; // o banco devolve no máximo 1000 linhas por consulta
 
 /** Nome que a galeria aceita (o mesmo critério do envio manual, só com .jpg). */
@@ -88,6 +89,47 @@ export const acaoDrive = async (acao: string, galeriaId: string, corpo: any, s: 
     if (!nomes.length) throw new Recusa(409, 'Esta galeria não tem fotos marcadas como escolhidas.');
     const r = await chamar<{ copiadas: number; jaEstavam: number; naoAchadas: string[]; repetidas: string[]; restam: number }>('separar', { pasta: pastaId, nomes });
     return { pasta_id: pastaId, escolhidas: nomes.length, separacao: r };
+  }
+
+  if (acao === 'drive_refazer') {
+    if (g.status === 'arquivada') throw new Recusa(409, 'Esta galeria está arquivada.');
+    const todas = (await s.banco.from('fotos').select('id, arquivo, chave_r2, ordem').eq('galeria_id', galeriaId).order('ordem').limit(MAX_DA_GALERIA)).data as { id: string; arquivo: string; chave_r2: string }[] | null;
+    const fotos = todas || [];
+    if (!fotos.length) throw new Recusa(409, 'Esta galeria não tem fotos.');
+    if (fotos.some((f) => f.chave_r2 === '')) throw new Recusa(409, 'O prazo de guarda desta galeria acabou: as fotos originais das prévias já não estão aqui.');
+    const desde = Math.max(0, Number(corpo.desde) || 0);
+    const lote = fotos.slice(desde, desde + FOTOS_POR_PASSO);
+    const lista = await chamar<{ nome: string; fotos: { id: string; nome: string }[] }>('escolha_listar', { pasta: pastaId });
+    const porNome = new Map<string, { id: string; nome: string }[]>();
+    for (const f of lista.fotos) porNome.set(f.nome.toLowerCase(), [...(porNome.get(f.nome.toLowerCase()) || []), f]);
+    const naoAchadas: string[] = [], repetidas: string[] = [], alvo: { foto: (typeof fotos)[number]; id: string }[] = [];
+    for (const foto of lote) {
+      const achadas = porNome.get(foto.arquivo.toLowerCase()) || [];
+      if (!achadas.length) naoAchadas.push(foto.arquivo);
+      else if (achadas.length > 1) repetidas.push(foto.arquivo);
+      else alvo.push({ foto, id: achadas[0].id });
+    }
+    let refeitas = 0;
+    if (alvo.length) {
+      const copias = await chamar<{ id: string; grande: string; mini: string }[]>('escolha_miniaturas', { pasta: pastaId, ids: alvo.map((a) => a.id) });
+      const gravarCopia = gravadorDeCopias(s);
+      const marcar = s.marcar ?? marcarSelecao;
+      const prontas = await Promise.all(alvo.map(async (a) => {
+        const c = copias.find((x) => x.id === a.id);
+        const original = Buffer.from(c?.grande || '', 'base64');
+        if (!medidasJpeg(original)) throw new Recusa(502, `O Drive não devolveu uma imagem válida para ${a.foto.arquivo}.`);
+        const grande = await marcar(original).catch(() => { throw new Recusa(502, `Não consegui preparar ${a.foto.arquivo}.`); });
+        const medidas = medidasJpeg(grande);
+        if (!medidas) throw new Recusa(502, `Não consegui preparar ${a.foto.arquivo}.`);
+        return { foto: a.foto, grande, medidas };
+      }));
+      // Só a prévia grande troca (a miniatura nunca teve marca). O endereço da foto é o mesmo: o link do cliente não muda.
+      await Promise.all(prontas.map((p) => gravarCopia(chaveFoto(galeriaId, 'p', p.foto.arquivo), p.grande)));
+      for (const p of prontas) exigir(await s.banco.from('fotos').update(p.medidas).eq('id', p.foto.id));
+      refeitas = prontas.length;
+    }
+    const proximo = desde + lote.length;
+    return { pasta_id: pastaId, pasta_nome: lista.nome, total: fotos.length, refeitas, naoAchadas, repetidas, proximo: proximo < fotos.length ? proximo : null };
   }
 
   const atuais = await lerFotos();

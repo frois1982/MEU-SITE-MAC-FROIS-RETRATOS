@@ -1,6 +1,6 @@
 // Atalhos com as pastas do cliente no Drive: montar a galeria a partir da "Escolha" e separar as escolhidas no "Tratamento".
 import React, { useRef, useState } from 'react';
-import { CloudDownload, FolderInput, FolderOpen, Loader2 } from 'lucide-react';
+import { CloudDownload, FolderInput, RefreshCw, FolderOpen, Loader2 } from 'lucide-react';
 import { api, botao, botaoLinha, campo } from './comum';
 import { Acao } from './Acao';
 
@@ -92,6 +92,41 @@ export const PuxarDaEscolha: React.FC<{ id: string; onFim: () => void }> = ({ id
       </p>
       <Acao classe={`${botao} mt-3`} icone={<CloudDownload size={14} />} ocupado={!!drive.andamento} fazendo="Puxando as fotos…" onClick={() => puxar()}>Puxar fotos da Escolha</Acao>
       <Avisos drive={drive} onPasta={puxar} />
+    </div>
+  );
+};
+
+/** Refaz as prévias das fotos que já estão na galeria, a partir dos originais da "Escolha" (as escolhas e o link do cliente não mudam). */
+export const RefazerPrevias: React.FC<{ id: string; onFim: () => void }> = ({ id, onFim }) => {
+  const drive = usarDrive(id);
+  const refazer = (pastaId?: string) => drive.rodar(async () => {
+    drive.setAndamento('Lendo a pasta “Escolha” no Drive…');
+    let pasta = pastaId ?? '', desde = 0, feitas = 0, antes = -1;
+    const sem: string[] = [], repetidas: string[] = [];
+    try {
+      for (;;) {
+        const r = await api('drive_refazer', { id, pasta_id: pasta, desde });
+        if (r.escolher) return drive.setPastas(r.escolher);
+        pasta = r.pasta_id; feitas += r.refeitas; sem.push(...r.naoAchadas); repetidas.push(...r.repetidas);
+        if (r.proximo === null) {
+          const avisos: string[] = [];
+          if (sem.length) avisos.push(`Não achei na “Escolha” (${sem.length}); ficaram como estavam: ${lista(sem)}.`);
+          if (repetidas.length) avisos.push(`Há mais de um arquivo com este nome na “Escolha”; ficaram como estavam: ${lista(repetidas)}.`);
+          return drive.setMsg({ texto: `${plural(feitas, 'prévia refeita', 'prévias refeitas')} de ${r.total}, da pasta ${r.pasta_nome}. O link do cliente é o mesmo.`, avisos });
+        }
+        if (r.proximo <= antes) throw new Error('A atualização não avançou. Toque de novo em instantes.');
+        antes = desde; desde = r.proximo;
+        drive.setAndamento(`Refazendo as prévias: ${desde} de ${r.total}. Deixe esta página aberta.`);
+      }
+    } finally { if (feitas) onFim(); }
+  });
+  return (
+    <div className="mb-3 border border-zinc-700 p-5">
+      <p className="text-xs text-zinc-400 leading-relaxed">
+        Já puxou as fotos e quer trocá-las pelas versões mais novas, como as sem marca d’água? Um toque refaz as prévias a partir da “Escolha” do Drive. As escolhas do cliente, a capa e o link continuam iguais.
+      </p>
+      <Acao classe={`${botaoLinha} mt-3`} icone={<RefreshCw size={14} />} ocupado={!!drive.andamento} fazendo="Refazendo as prévias…" onClick={() => refazer()}>Refazer prévias sem marca</Acao>
+      <Avisos drive={drive} onPasta={refazer} />
     </div>
   );
 };
