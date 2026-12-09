@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { acharPorCodigos, numero } from '../../lib/codigos';
 import { api, botao, botaoLinha, campo } from './comum';
+import { Acao } from './Acao';
 
 type Foto = { id: string; arquivo: string; mini: string };
 
@@ -91,9 +92,9 @@ export const RegistrarEscolha: React.FC<{
           )}
           <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-zinc-900 pt-4">
             <p className="w-full text-sm text-white" role="status">{marcadas.size} marcada{marcadas.size === 1 ? '' : 's'} · pacote de {contratadas}{extras > 0 && <span className="text-amber-300"> · {extras} extra{extras > 1 ? 's' : ''} (combine o pagamento por fora)</span>}</p>
-            <button type="button" className={botao} disabled={indo || !marcadas.size} onClick={() => confirmar(false)}>{indo ? 'Registrando…' : 'Confirmar escolha e ir para a entrega'}</button>
+            <Acao classe={botao} disabled={!marcadas.size} ocupado={indo} fazendo="Registrando a escolha…" onClick={() => confirmar(false)}>Confirmar escolha e ir para a entrega</Acao>
             {marcadas.size > 0 && <button type="button" className={botaoLinha} onClick={() => { setMarcadas(new Set()); setResultado(null); }}>Desmarcar tudo</button>}
-            {!marcadas.size && <button type="button" className={botaoLinha} disabled={indo} onClick={() => confirmar(true)}>Ir para a entrega sem marcar fotos</button>}
+            {!marcadas.size && <Acao classe={botaoLinha} ocupado={indo} fazendo="Indo para a entrega…" onClick={() => confirmar(true)}>Ir para a entrega sem marcar fotos</Acao>}
             {msg && <p className="w-full text-sm text-red-400" role="alert">{msg}</p>}
           </div>
         </div>

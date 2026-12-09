@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, MessageCircle } from 'lucide-react';
 import { botao, botaoLinha } from './comum';
+import { LinkAcao } from './Acao';
 
 export const Enviada: React.FC<{
   cliente: string; email: string | null; codigo: string; capa?: string; whatsapp: string; onVoltar: () => void; onFicar: () => void;
@@ -39,7 +40,7 @@ export const Enviada: React.FC<{
           </button>
           <div className="mt-8 grid gap-3">
             <button autoFocus className={botao} onClick={onVoltar}>Voltar para as galerias</button>
-            <a className={botaoLinha} href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle size={14} /> {email ? 'Enviar também no WhatsApp' : 'Enviar pelo WhatsApp'}</a>
+            <LinkAcao classe={botaoLinha} href={whatsapp} fazendo="Abrindo o WhatsApp…"><MessageCircle size={14} /> {email ? 'Enviar também no WhatsApp' : 'Enviar pelo WhatsApp'}</LinkAcao>
             <button className="text-xs text-zinc-500 hover:text-white underline underline-offset-4 mt-1" onClick={onFicar}>Ficar nesta galeria</button>
           </div>
         </div>

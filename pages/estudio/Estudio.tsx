@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, Loader2, LogOut, Plus
 import { api, botao, botaoLinha, campo, linkEstavel, linkWhats } from './comum';
 import { Cabecalho, Cartoes, FundoVivo, Mini, simples } from './Painel';
 import { criarFogo, Fogo } from './fogo';
+import { Acao, LinkAcao } from './Acao';
 import { Clientes } from './Clientes';
 import { Entregas } from './Entregas';
 import { MenuGaleria } from './MenuGaleria';
@@ -163,6 +164,7 @@ const Lista: React.FC = () => {
   const [parametros, setParametros] = useSearchParams();
   const [f, setF] = useState({ cliente_nome: '', titulo: '', data_sessao: '', prazo: '', fotos_contratadas: '10', entrega_dias: 10, senha: '', cliente_whatsapp: '', cliente_email: '' });
   const [msg, setMsg] = useState('');
+  const [criandoG, setCriandoG] = useState(false);
   const nav = useNavigate();
   const destaque = (useLocation().state as any)?.destaque as string | undefined;
   const [filtro, setFiltro] = useState('');
@@ -196,9 +198,9 @@ const Lista: React.FC = () => {
     .sort((a, b) => (ordem === 'nome' ? a.cliente_nome.localeCompare(b.cliente_nome, 'pt-BR')
       : (ordem === 'recentes' ? -1 : 1) * String(a.criada_em).localeCompare(String(b.criada_em))));
   const criar = async (e: React.FormEvent) => {
-    e.preventDefault(); setMsg('');
+    e.preventDefault(); setMsg(''); setCriandoG(true);
     try { const g = await api('criar', { ...f, cliente_id: clienteId, fotos_contratadas: Number(f.fotos_contratadas) }); nav(`/estudio/${g.id}`); }
-    catch (err: any) { setMsg(err.message); }
+    catch (err: any) { setMsg(err.message); setCriandoG(false); }
   };
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-8 py-10">
@@ -236,7 +238,7 @@ const Lista: React.FC = () => {
           <label className="text-xs text-zinc-400">Senha para o cliente (opcional)<input className={`${campo} mt-1`} value={f.senha} onChange={(e) => setF({ ...f, senha: e.target.value })} /></label>
           <label className="text-xs text-zinc-400">WhatsApp do cliente<input className={`${campo} mt-1`} placeholder="48 99999-9999" value={f.cliente_whatsapp} onChange={(e) => setF({ ...f, cliente_whatsapp: e.target.value })} /></label>
           <label className="text-xs text-zinc-400">E-mail do cliente<input type="email" className={`${campo} mt-1`} value={f.cliente_email} onChange={(e) => setF({ ...f, cliente_email: e.target.value })} /></label>
-          <div className="md:col-span-2 flex items-center gap-4"><button className={botao}>Criar e enviar fotos</button>{msg && <span className="text-sm text-red-400">{msg}</span>}</div>
+          <div className="md:col-span-2 flex items-center gap-4"><Acao type="submit" classe={botao} ocupado={criandoG} fazendo="Criando a galeria…">Criar e enviar fotos</Acao>{msg && <span className="text-sm text-red-400">{msg}</span>}</div>
           <p className="md:col-span-2 text-xs text-zinc-600">Preço das fotos extras: tabela progressiva (1–4 R$ 40 · 5–9 R$ 37 · 10–19 R$ 35 · 20–40 R$ 30).</p>
         </form>
       )}
@@ -527,7 +529,7 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
               <p className="text-white">Pronta para enviar?</p>
               <p className="text-xs text-zinc-500 mt-1">Ao liberar, o sistema cria uma senha de acesso. Escolha abaixo quem recebe o e-mail; sem marcar ninguém, você envia pelo WhatsApp.</p>
             </div>
-            <button className={botao} disabled={!d.fotos.length} onClick={() => liberar('liberar')}>{algumEmail ? 'Liberar e enviar e-mail' : 'Liberar sem e-mail'}</button>
+            <Acao classe={botao} disabled={!d.fotos.length} onClick={() => liberar('liberar')} fazendo={algumEmail ? 'Liberando e enviando…' : 'Liberando…'}>{algumEmail ? 'Liberar e enviar e-mail' : 'Liberar sem e-mail'}</Acao>
             {destinatarios}
           </div>
         ) : (
@@ -537,14 +539,14 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
               {g.codigo_acesso && <p className="text-xs text-zinc-400 mt-2">Senha de acesso: <b className="font-mono tracking-[0.3em] text-white text-sm">{g.codigo_acesso}</b></p>}
               {g.email_enviado_em && <p className="text-[11px] text-zinc-500 mt-1">E-mail enviado em {new Date(g.email_enviado_em).toLocaleString('pt-BR')}</p>}
             </div>
-            <a className={botao} href={whatsapp} target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
-            <button className={botaoLinha} onClick={() => copiar(mensagemWhats, 'msg')}>{copiado === 'msg' ? <Check size={14} /> : <Copy size={14} />} Copiar mensagem</button>
-            <button className={botaoLinha} onClick={() => copiar(linkCliente, 'link')}>{copiado === 'link' ? <Check size={14} /> : <Copy size={14} />} Copiar link</button>
+            <LinkAcao classe={botao} href={whatsapp} fazendo="Abrindo o WhatsApp…">Enviar no WhatsApp</LinkAcao>
+            <button className={botaoLinha} onClick={() => copiar(mensagemWhats, 'msg')}>{copiado === 'msg' ? <Check size={14} /> : <Copy size={14} />} {copiado === 'msg' ? 'Copiado!' : 'Copiar mensagem'}</button>
+            <button className={botaoLinha} onClick={() => copiar(linkCliente, 'link')}>{copiado === 'link' ? <Check size={14} /> : <Copy size={14} />} {copiado === 'link' ? 'Copiado!' : 'Copiar link'}</button>
             <a className={botaoLinha} href={`/galeria/${g.slug}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Ver como cliente</a>
-            {!g.codigo_acesso && <button className={botaoLinha} onClick={() => liberar('liberar', false)}>Criar senha de acesso</button>}
+            {!g.codigo_acesso && <Acao classe={botaoLinha} onClick={() => liberar('liberar', false)} fazendo="Criando a senha…">Criar senha de acesso</Acao>}
             <div className="w-full flex flex-wrap items-center gap-4 border-t border-zinc-900 pt-3 mt-1">
               <div className="flex-1 min-w-[240px]">{destinatarios}</div>
-              <button className={botaoLinha} disabled={!algumEmail} onClick={() => liberar('reenviar')}>{g.email_enviado_em ? 'Reenviar e-mail' : 'Enviar e-mail'}</button>
+              <Acao classe={botaoLinha} disabled={!algumEmail} onClick={() => liberar('reenviar')} fazendo="Enviando e-mail…">{g.email_enviado_em ? 'Reenviar e-mail' : 'Enviar e-mail'}</Acao>
             </div>
           </div>
         )}
@@ -570,11 +572,11 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
                   ? <><span className="text-xs text-emerald-300">{p.forma === 'cartao' && p.asaas_id ? `Pago no cartão em ${p.cartao_parcelas}× (cliente pagou ${brl(Number(p.cobranca_total))}) ` : p.asaas_id ? 'Pago por Pix no Asaas ' : 'Pago '}{p.pago_em ? new Date(p.pago_em).toLocaleString('pt-BR') : ''}</span>
                      {p.forma === 'pix' && !p.asaas_id && <button className="text-[10px] uppercase tracking-[0.15em] text-zinc-500 hover:text-white" onClick={async () => { await api('pedido_pago', { pedido_id: p.id, pago: false }); carregar(); }}>desfazer</button>}</>
                   : <><span className="text-xs text-amber-300">{!p.asaas_id ? 'Cliente ainda não gerou o pagamento' : p.forma === 'cartao' ? `Cartão em ${p.cartao_parcelas}× ainda não aprovado` : 'Pix no Asaas ainda não pago'}</span>
-                     {p.asaas_id && <button className={botao} onClick={async () => {
+                     {p.asaas_id && <Acao classe={botao} fazendo="Conferindo no Asaas…" onClick={async () => {
                        try { const r = await api('conferir_pagamento', { pedido_id: p.id }); if (!r.pago) alert('O Asaas ainda não aprovou este pagamento.'); carregar(); }
                        catch (e: any) { alert(e.message); }
-                     }}>Conferir no Asaas</button>}
-                     <button className={botao} onClick={async () => { await api('pedido_pago', { pedido_id: p.id, pago: true }); carregar(); }}><Check size={14} /> Recebi por fora</button></>}
+                     }}>Conferir no Asaas</Acao>}
+                     <Acao classe={botao} icone={<Check size={14} />} fazendo="Registrando…" onClick={async () => { await api('pedido_pago', { pedido_id: p.id, pago: true }); await carregar(); }}>Recebi por fora</Acao></>}
               </div>
             ))}
           </div>
@@ -602,9 +604,9 @@ Qualquer dúvida, estou por aqui. Mac Frois`;
         onRemover={async (f) => { if (confirm(`Remover ${f.arquivo} da galeria?`)) { await api('remover_foto', { foto_id: f.id }); carregar(); } }} />
 
       <section className="mt-12 border-t border-zinc-900 pt-6 flex flex-wrap gap-3">
-        {g.status !== 'entregue' && g.status !== 'rascunho' && <button className={botaoLinha} onClick={() => mudar({ status: 'entregue' })}>Marcar como entregue</button>}
-        {g.status !== 'arquivada' && <button className={botaoLinha} onClick={() => mudar({ status: 'arquivada' })}>Arquivar (sai da lista e o link deixa de abrir)</button>}
-        {g.status === 'arquivada' && <button className={botaoLinha} onClick={() => mudar({ status: 'enviada' })}>Desarquivar</button>}
+        {g.status !== 'entregue' && g.status !== 'rascunho' && <Acao classe={botaoLinha} fazendo="Marcando…" onClick={() => mudar({ status: 'entregue' })}>Marcar como entregue</Acao>}
+        {g.status !== 'arquivada' && <Acao classe={botaoLinha} fazendo="Arquivando…" onClick={() => mudar({ status: 'arquivada' })}>Arquivar (sai da lista e o link deixa de abrir)</Acao>}
+        {g.status === 'arquivada' && <Acao classe={botaoLinha} fazendo="Desarquivando…" onClick={() => mudar({ status: 'enviada' })}>Desarquivar</Acao>}
         <ApagarGaleria id={id} pagos={d.pedidos.filter((p: any) => p.status === 'pago' && Number(p.total) > 0).length} />
       </section>
     </div>

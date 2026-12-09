@@ -2,6 +2,7 @@
 import React, { useRef, useState } from 'react';
 import { CloudDownload, FolderInput, FolderOpen, Loader2 } from 'lucide-react';
 import { api, botao, botaoLinha, campo } from './comum';
+import { Acao } from './Acao';
 
 type Pasta = { id: string; nome: string };
 
@@ -48,8 +49,8 @@ const Avisos: React.FC<{ drive: ReturnType<typeof usarDrive>; onPasta: (pastaId:
             <option value="">Escolha a pasta…</option>
             {drive.pastas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
           </select>
-          <button className={botao} disabled={!pasta} onClick={() => onPasta(pasta)}>Usar esta pasta</button>
-          <button className={botaoLinha} onClick={() => drive.rodar(drive.criarPasta)}><FolderOpen size={13} /> Criar a pasta deste cliente</button>
+          <Acao classe={botao} disabled={!pasta} ocupado={!!drive.andamento} fazendo="Trabalhando…" onClick={() => onPasta(pasta)}>Usar esta pasta</Acao>
+          <Acao classe={botaoLinha} icone={<FolderOpen size={13} />} ocupado={!!drive.andamento} fazendo="Criando a pasta…" onClick={() => drive.rodar(drive.criarPasta)}>Criar a pasta deste cliente</Acao>
           <button className={botaoLinha} onClick={() => drive.setPastas(null)}>Cancelar</button>
         </div>
       )}
@@ -89,7 +90,7 @@ export const PuxarDaEscolha: React.FC<{ id: string; onFim: () => void }> = ({ id
       <p className="text-xs text-zinc-400 leading-relaxed">
         Já colocou o ensaio na subpasta “Escolha” do cliente no Drive? Um toque monta a galeria com cópias leves. Os originais ficam no Drive e não são alterados. Para trazer fotos novas, é só tocar de novo.
       </p>
-      <button className={`${botao} mt-3`} disabled={!!drive.andamento} onClick={() => puxar()}><CloudDownload size={14} /> Puxar fotos da Escolha</button>
+      <Acao classe={`${botao} mt-3`} icone={<CloudDownload size={14} />} ocupado={!!drive.andamento} fazendo="Puxando as fotos…" onClick={() => puxar()}>Puxar fotos da Escolha</Acao>
       <Avisos drive={drive} onPasta={puxar} />
     </div>
   );
@@ -128,7 +129,7 @@ export const SepararEscolhidas: React.FC<{ id: string; quantas: number }> = ({ i
       <p className="text-xs text-zinc-400 leading-relaxed max-w-xl">
         Copia os originais das fotos escolhidas da “Escolha” para o “Tratamento”, na pasta do cliente. A “Escolha” continua completa e o que já estiver no “Tratamento” não é sobrescrito.
       </p>
-      <button className={`${botao} mt-3`} disabled={!!drive.andamento} onClick={() => separar()}><FolderInput size={14} /> Separar as escolhidas no Drive ({quantas})</button>
+      <Acao classe={`${botao} mt-3`} icone={<FolderInput size={14} />} ocupado={!!drive.andamento} fazendo="Separando as escolhidas…" onClick={() => separar()}>Separar as escolhidas no Drive ({quantas})</Acao>
       <Avisos drive={drive} onPasta={separar} />
     </section>
   );

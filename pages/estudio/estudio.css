@@ -82,3 +82,9 @@
   .vivo-surge,
   .fundo-foto, .aviso-selecao, .linha-nova, .enviada, .enviada * { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 }
+
+/* Botão com ação em andamento (componente Acao): brilho que corre, texto cheio e cursor de espera */
+.botao-ocupado { position: relative; overflow: hidden; opacity: 1 !important; cursor: progress; }
+.botao-ocupado::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.28) 50%, transparent 80%); transform: translateX(-100%); animation: botao-brilho 1.2s ease-in-out infinite; pointer-events: none; }
+@keyframes botao-brilho { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .botao-ocupado::after { animation: none; transform: none; opacity: .25; } }

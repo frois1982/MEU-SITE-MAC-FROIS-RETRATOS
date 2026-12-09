@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Copy, FolderOpen, FolderClosed, Heart, Trash2 } from 'lucide-react';
 import { botaoLinha } from './comum';
+import { Acao } from './Acao';
 import { numero } from '../../lib/codigos';
 
 type Foto = { id: string; arquivo: string; mini: string };
@@ -41,7 +42,7 @@ export const Selecionadas: React.FC<{
       {fotos.length === 0 ? (
         <div className="px-5 py-6">
           <p className="text-xs text-zinc-600">{fechada ? "Escolha fechada sem fotos marcadas." : "O cliente ainda não escolheu. As fotos escolhidas vão aparecer aqui."}</p>
-          {fechada && <button className={`${botaoLinha} mt-4`} onClick={onReabrir}>Reabrir para o cliente alterar</button>}
+          {fechada && <Acao classe={`${botaoLinha} mt-4`} fazendo="Reabrindo…" onClick={onReabrir}>Reabrir para o cliente alterar</Acao>}
         </div>
       ) : (
         <div className="p-3 md:p-5">
@@ -54,7 +55,7 @@ export const Selecionadas: React.FC<{
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-4">
             {copiar}
-            {fechada && <button className={botaoLinha} onClick={onReabrir}>Reabrir para o cliente alterar</button>}
+            {fechada && <Acao classe={botaoLinha} fazendo="Reabrindo…" onClick={onReabrir}>Reabrir para o cliente alterar</Acao>}
           </div>
           <p className="text-xs text-zinc-500 mt-3">No Lightroom: Biblioteca → Filtro de texto → “Nome do arquivo” → “Contém” → cole. Fica: {numeros.slice(0, 6).join(' ')}{numeros.length > 6 ? ' …' : ''}</p>
         </div>

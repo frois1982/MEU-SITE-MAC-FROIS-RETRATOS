@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Images, Mail, MessageCircle, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { api, botao, botaoLinha, campo, linkEstavel, linkWhats } from './comum';
 import { Cabecalho, Cartoes, Mini, simples } from './Painel';
+import { Acao } from './Acao';
 
 const VAZIO = { id: '', nome: '', whatsapp: '', email: '', empresa: '', cidade: '', observacoes: '' };
 
@@ -87,7 +88,7 @@ export const Clientes: React.FC = () => {
       {!!dados?.semCadastro && (
         <div className="mt-8 border border-[#d4a54a]/40 bg-black/75 p-4 flex flex-wrap items-center gap-4">
           <p className="text-sm text-zinc-300 flex-1 min-w-[220px]">{dados.semCadastro === 1 ? '1 galeria ainda não está ligada' : `${dados.semCadastro} galerias ainda não estão ligadas`} a um cliente do cadastro.</p>
-          <button className={botaoLinha} onClick={async () => { try { await api('cliente_importar', {}); await carregar(); } catch (e: any) { alert(e.message); } }}>Cadastrar a partir das galerias</button>
+          <Acao classe={botaoLinha} fazendo="Cadastrando…" onClick={async () => { try { await api('cliente_importar', {}); await carregar(); } catch (e: any) { alert(e.message); } }}>Cadastrar a partir das galerias</Acao>
         </div>
       )}
 

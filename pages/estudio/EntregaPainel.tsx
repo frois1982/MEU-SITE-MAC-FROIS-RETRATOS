@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRightLeft, Check, Copy, FolderOpen, Loader2, Lock, Mail, RefreshCw, Upload } from 'lucide-react';
 import { api, botao, botaoLinha, campo, linkWhats } from './comum';
+import { Acao, LinkAcao } from './Acao';
 
 type Arquivo = { id: string; nome: string; tamanho: number; tipo: 'foto' | 'zip'; sala: string; previa?: boolean };
 type Entrega = {
@@ -261,7 +262,7 @@ O download fica disponível até ${dia(e.expira_em)}.
 Mac Frois` : '';
 
   const botaoMover = (classe: string, pastaId?: string) => (
-    <button className={classe} disabled={!!indo} onClick={() => mover(pastaId)}><ArrowRightLeft size={14} /> Mover do Tratamento para a Entrega</button>
+    <Acao classe={classe} icone={<ArrowRightLeft size={14} />} disabled={!!indo && indo !== 'mover'} ocupado={indo === 'mover'} fazendo="Movendo as fotos…" onClick={() => mover(pastaId)}>Mover do Tratamento para a Entrega</Acao>
   );
   const progresso = andamento && (
     <p className="mt-3 text-sm text-white flex items-center gap-2" role="status"><Loader2 size={14} className="animate-spin text-[#d4a54a] shrink-0" /> {andamento}</p>
@@ -278,13 +279,13 @@ Mac Frois` : '';
         <option value="">Escolha a pasta…</option>
         {pastas.map((p) => <option key={p.id} value={p.id}>{p.nome}{p.subpasta ? ' → pasta Entrega' : ''}</option>)}
       </select>
-      <button className={botao} disabled={!pasta || !!indo} onClick={() => buscarNoDrive(pasta)}>Buscar as fotos desta pasta</button>
+      <Acao classe={botao} disabled={!pasta || (!!indo && indo !== 'buscar')} ocupado={indo === 'buscar'} fazendo="Buscando e preparando…" onClick={() => buscarNoDrive(pasta)}>Buscar as fotos desta pasta</Acao>
       {pasta && pastas.find((p) => p.id === pasta)?.subpasta !== false && botaoMover(botaoLinha, pasta)}
       <button className={botaoLinha} onClick={() => setPastas(null)}>Cancelar</button>
       {!pastas.some((p) => mesmoNome(p.nome)) && (
         <div className="w-full flex flex-wrap items-center gap-3">
           <p className="text-xs text-amber-300">{pastas.length ? 'Não há pasta com o nome deste cliente.' : 'Nenhuma pasta encontrada.'}</p>
-          <button className={botaoLinha} disabled={!!indo} onClick={criarPasta}><FolderOpen size={13} /> {indo === 'criar' ? 'Criando…' : 'Criar a pasta deste cliente'}</button>
+          <Acao classe={botaoLinha} icone={<FolderOpen size={13} />} disabled={!!indo && indo !== 'criar'} ocupado={indo === 'criar'} fazendo="Criando a pasta…" onClick={criarPasta}>Criar a pasta deste cliente</Acao>
         </div>
       )}
     </div>
@@ -305,8 +306,8 @@ Mac Frois` : '';
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             {botaoMover(botao)}
-            <button className={botaoLinha} disabled={!!indo} onClick={() => buscarNoDrive()}><FolderOpen size={14} /> Fotos no Drive: buscar e preparar</button>
-            {!pastas && <button className={botaoLinha} disabled={!!indo} onClick={verPastas}>{indo === 'pastas' ? 'Procurando…' : 'Escolher outra pasta'}</button>}
+            <Acao classe={botaoLinha} icone={<FolderOpen size={14} />} disabled={!!indo && indo !== 'buscar'} ocupado={indo === 'buscar'} fazendo="Buscando e preparando…" onClick={() => buscarNoDrive()}>Fotos no Drive: buscar e preparar</Acao>
+            {!pastas && <Acao classe={botaoLinha} disabled={!!indo && indo !== 'pastas'} ocupado={indo === 'pastas'} fazendo="Procurando…" onClick={verPastas}>Escolher outra pasta</Acao>}
           </div>
           <div className="mt-3">{explicaMover}</div>
           {progresso}
@@ -335,9 +336,9 @@ Mac Frois` : '';
               </p>
               <h3 className="mt-5 text-[11px] uppercase tracking-[0.3em] text-zinc-400">Enviar para o cliente</h3>
               <div className="mt-3 flex flex-wrap gap-3">
-                <a className={botao} href={linkWhats(whatsappCliente, mensagem)} target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
+                <LinkAcao classe={botao} href={linkWhats(whatsappCliente, mensagem)} fazendo="Abrindo o WhatsApp…">Enviar no WhatsApp</LinkAcao>
                 <button className={botaoLinha} onClick={async () => { await navigator.clipboard.writeText(mensagem); setCopiado(true); setTimeout(() => setCopiado(false), 2000); }}>
-                  {copiado ? <Check size={14} /> : <Copy size={14} />} Copiar mensagem
+                  {copiado ? <Check size={14} /> : <Copy size={14} />} {copiado ? 'Copiado!' : 'Copiar mensagem'}
                 </button>
               </div>
               <fieldset className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-zinc-300">
@@ -352,10 +353,10 @@ Mac Frois` : '';
                   <span className="break-all">mim, uma cópia ({emailEstudio})</span>
                 </label>
               </fieldset>
-              <button className={`${botaoLinha} mt-3`} disabled={!!indo || !((paraCliente && emailCliente) || paraMim)} onClick={enviarEmail}><Mail size={13} /> {indo === 'email' ? 'Enviando…' : 'Enviar e-mail'}</button>
+              <Acao classe={`${botaoLinha} mt-3`} icone={<Mail size={13} />} disabled={(!!indo && indo !== 'email') || !((paraCliente && emailCliente) || paraMim)} ocupado={indo === 'email'} fazendo="Enviando e-mail…" onClick={enviarEmail}>Enviar e-mail</Acao>
               {avisoEmail && <p className="mt-3 text-sm text-[#f0cf86]" role="status">{avisoEmail}</p>}
               <div className="mt-6 border-t border-zinc-900 pt-4">
-                <button className={`${botaoLinha} !border-red-900 !text-red-400`} disabled={!!indo} onClick={encerrar}><Lock size={13} /> {indo === 'encerrar' ? 'Encerrando…' : 'Encerrar agora'}</button>
+                <Acao classe={`${botaoLinha} !border-red-900 !text-red-400`} icone={<Lock size={13} />} disabled={!!indo && indo !== 'encerrar'} ocupado={indo === 'encerrar'} fazendo="Encerrando…" onClick={encerrar}>Encerrar agora</Acao>
               </div>
             </div>
           )}
@@ -363,7 +364,7 @@ Mac Frois` : '';
           {e.guardaVencida && (
             <div className="mt-5 border-t border-zinc-900 pt-4">
               <p className="text-xs text-zinc-400 leading-relaxed">O prazo de guarda terminou{e.apagar_em && ` em ${dia(e.apagar_em)}`}: o cliente não acessa mais, e as cópias de exibição são apagadas pela limpeza diária. Para uma nova entrega, use outra pasta.</p>
-              <button className={`${botaoLinha} mt-3`} disabled={!!indo} onClick={verPastas}>Trocar de pasta</button>
+              <Acao classe={`${botaoLinha} mt-3`} disabled={!!indo && indo !== 'pastas'} ocupado={indo === 'pastas'} fazendo="Procurando…" onClick={verPastas}>Trocar de pasta</Acao>
               {escolher}
             </div>
           )}
@@ -372,9 +373,9 @@ Mac Frois` : '';
             <div className="mt-5 border-t border-zinc-900 pt-4">
               {e.status === 'encerrada' && <p className="text-xs text-zinc-400 mb-4">Entrega encerrada: o cliente não consegue mais baixar. Para abrir de novo, releia a pasta e libere.</p>}
               <div className="flex flex-wrap items-center gap-3">
-                <button className={botao} disabled={!!indo} onClick={() => buscarNoDrive(e.pasta_id)}><RefreshCw size={14} /> Fotos no Drive: buscar e preparar</button>
+                <Acao classe={botao} icone={<RefreshCw size={14} />} disabled={!!indo && indo !== 'buscar'} ocupado={indo === 'buscar'} fazendo="Buscando e preparando…" onClick={() => buscarNoDrive(e.pasta_id)}>Fotos no Drive: buscar e preparar</Acao>
                 {botaoMover(botaoLinha)}
-                <button className={botaoLinha} disabled={!!indo} onClick={verPastas}>Trocar de pasta</button>
+                <Acao classe={botaoLinha} disabled={!!indo && indo !== 'pastas'} ocupado={indo === 'pastas'} fazendo="Procurando…" onClick={verPastas}>Trocar de pasta</Acao>
               </div>
               <div className="mt-3 mb-4">
                 <p className="text-xs text-zinc-500 mb-2">Mudou as fotos no Drive? Toque em “Buscar e preparar”: o ZIP é refeito.</p>
@@ -388,7 +389,7 @@ Mac Frois` : '';
                   <Upload className="mx-auto text-[#d4a54a]" />
                   <p className="text-sm text-white mt-3">Se o botão acima não conseguir, arraste aqui as mesmas fotos da pasta</p>
                   <p className="text-xs text-zinc-500 mt-1">Só sobem cópias leves, para o cliente ver na tela. O download é do original no Drive.</p>
-                  <button className={`${botaoLinha} mt-3`} disabled={!!indo} onClick={() => entrada.current?.click()}>Escolher fotos</button>
+                  <Acao classe={`${botaoLinha} mt-3`} disabled={!!indo && indo !== 'envio'} ocupado={indo === 'envio'} fazendo={envio ? `Enviando ${envio.feitas} de ${envio.total}…` : 'Enviando…'} onClick={() => entrada.current?.click()}>Escolher fotos</Acao>
                   <input ref={entrada} type="file" accept="image/jpeg" multiple hidden onChange={(ev) => { if (ev.target.files) enviar([...ev.target.files]); ev.target.value = ''; }} />
                 </div>
               )}
@@ -401,9 +402,7 @@ Mac Frois` : '';
                   <button key={p} type="button" aria-pressed={dias === p} onClick={() => setDias(p)}
                     className={`px-3 py-2 text-xs border ${dias === p ? 'border-[#d4a54a] bg-[#d4a54a] text-black' : 'border-zinc-700 text-zinc-300 hover:border-[#d4a54a]'}`}>{p} dias</button>
                 ))}
-                <button className={botao} disabled={(!!e.impedimento && !e.soPrevias) || !!indo || status === 'rascunho' || status === 'arquivada'} onClick={liberar}>
-                  {indo === 'liberar' ? <><Loader2 size={14} className="animate-spin" /> Liberando…</> : 'Liberar para o cliente'}
-                </button>
+                <Acao classe={botao} disabled={(!!e.impedimento && !e.soPrevias) || (!!indo && indo !== 'liberar') || status === 'rascunho' || status === 'arquivada'} ocupado={indo === 'liberar'} fazendo="Liberando…" onClick={liberar}>Liberar para o cliente</Acao>
               </div>
               {e.impedimento && <p className="text-xs text-amber-300 mt-2">{e.impedimento}</p>}
               {(status === 'rascunho' || status === 'arquivada') && <p className="text-xs text-amber-300 mt-2">O cliente ainda não consegue abrir esta galeria.</p>}
