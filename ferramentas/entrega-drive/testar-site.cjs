@@ -476,7 +476,7 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     assert.equal(mandados.length, 2);
   });
 
-  await caso('marca d\'água: a prévia da seleção sai com no máximo 1100 px, com a marca gravada e no mesmo formato', async () => {
+  await caso('marca d\'água: a prévia da seleção sai com no máximo 1100 px, sem marca e no mesmo formato', async () => {
     const original = await sharp({ create: { width: 1600, height: 1067, channels: 3, background: { r: 120, g: 140, b: 110 } } }).jpeg().toBuffer();
     const marcada = await marca.marcarSelecao(original);
     const lida = await sharp(marcada).metadata();
@@ -485,7 +485,7 @@ const cliente = (c, agora) => base.entregaDoCliente(c.banco.tabelas.entregas[0],
     const semMarca = await sharp(original).resize({ width: 1100 }).jpeg({ quality: 80 }).toBuffer();
     const a = await sharp(marcada).raw().toBuffer(), b = await sharp(semMarca).raw().toBuffer();
     let diferentes = 0; for (let i = 0; i < a.length; i += 97) if (Math.abs(a[i] - b[i]) > 12) diferentes++;
-    assert.ok(diferentes / (a.length / 97) > 0.03, 'a marca aparece em várias partes da foto: ' + diferentes);
+    assert.ok(diferentes / (a.length / 97) < 0.01, 'sem marca: a foto sai só reduzida: ' + diferentes);
     const pequena = await sharp({ create: { width: 500, height: 400, channels: 3, background: '#888' } }).jpeg().toBuffer();
     assert.equal((await sharp(await marca.marcarSelecao(pequena)).metadata()).width, 500, 'foto pequena não é ampliada');
   });

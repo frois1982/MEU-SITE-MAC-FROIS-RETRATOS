@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, X, ChevronLeft, ChevronRight, Volume2, VolumeX, ArrowRight, Check, MessageCircle } from 'lucide-react';
+import { Loader2, Heart, X, ChevronLeft, ChevronRight, Volume2, VolumeX, ArrowRight, Check, MessageCircle } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import {
   FOTOS_DEMO, DADOS_DEMO, FotoGaleria, DadosGaleria, brl, precoPorFoto, proximaFaixa,
@@ -171,7 +171,8 @@ const Visualizador: React.FC<{
 };
 
 /* ——— 2. Escolha ——— */
-const Escolha: React.FC<{ escolhidas: string[]; alternar: (id: string) => void; onContinuar: () => void }> = ({ escolhidas, alternar, onContinuar }) => {
+const Escolha: React.FC<{ escolhidas: string[]; alternar: (id: string) => void; marcarTodas: () => Promise<boolean>; onContinuar: () => void }> = ({ escolhidas, alternar, marcarTodas, onContinuar }) => {
+  const [marcandoTodas, setMarcandoTodas] = useState(false);
   const [filtro, setFiltro] = useState<'todas' | 'escolhidas'>('todas');
   const [aberta, setAberta] = useState<number | null>(null);
   const [pulsando, setPulsando] = useState<string | null>(null);
@@ -182,6 +183,14 @@ const Escolha: React.FC<{ escolhidas: string[]; alternar: (id: string) => void; 
   const prox = proximaFaixa(extras, g.faixas);
   const faltam = Math.max(0, g.fotosContratadas - total);
 
+  const todasMarcadas = FOTOS.length > 0 && FOTOS.every((f) => escolhidas.includes(f.id));
+  const selecionarTodas = async () => {
+    setMarcandoTodas(true);
+    const ok = await marcarTodas();
+    setMarcandoTodas(false);
+    // Pacote com o mesmo número de fotos da galeria: já segue para a próxima etapa.
+    if (ok && FOTOS.length <= g.fotosContratadas) onContinuar();
+  };
   const clicarCoracao = (id: string) => { alternar(id); setPulsando(id); setTimeout(() => setPulsando(null), 450); };
 
   return (
@@ -202,6 +211,10 @@ const Escolha: React.FC<{ escolhidas: string[]; alternar: (id: string) => void; 
             {f === 'todas' ? `Todas (${FOTOS.length})` : `Escolhidas (${total})`}
           </button>
         ))}
+        <button onClick={selecionarTodas} disabled={marcandoTodas || todasMarcadas}
+          className="px-5 py-2 text-[10px] uppercase tracking-[0.25em] border border-zinc-800 text-zinc-500 hover:text-zinc-300 hover:border-[#d4a54a] disabled:opacity-60 disabled:hover:text-zinc-500 inline-flex items-center gap-2">
+          {marcandoTodas ? <><Loader2 size={12} className="animate-spin" /> Selecionando…</> : todasMarcadas ? 'Todas selecionadas' : 'Selecionar todas'}
+        </button>
       </div>
 
       {lista.length === 0 ? (
@@ -476,6 +489,24 @@ export const Galeria: React.FC = () => {
     });
   }, []);
 
+  // Marca todas as fotos de uma vez (salva no servidor em pequenos grupos; se falhar, desfaz o que não salvou).
+  const marcarTodas = async (): Promise<boolean> => {
+    const faltando = FOTOS.map((f) => f.id).filter((id) => !escolhidas.includes(id));
+    if (!faltando.length) return true;
+    setEscolhidas((s) => [...s, ...faltando.filter((id) => !s.includes(id))]);
+    if (!g.real) return true;
+    const falhou: string[] = [];
+    for (let i = 0; i < faltando.length; i += 6) {
+      await Promise.all(faltando.slice(i, i + 6).map((id) => apiGaleria('selecionar', { foto_id: id, marcada: true }).catch((e) => { falhou.push(id); return e; })));
+    }
+    if (falhou.length) {
+      setEscolhidas((s) => s.filter((id) => !falhou.includes(id)));
+      alert('Não foi possível salvar todas as escolhas. Verifique a internet e tente de novo.');
+      return false;
+    }
+    return true;
+  };
+
   if (estado === 'carregando') return <div className="gal grid place-items-center"><p className="gal-caps text-zinc-600">Preparando sua galeria…</p></div>;
   if (estado === 'senha') return <div className="gal"><TelaSenha cliente={clienteSenha} onOk={() => { setEstado('carregando'); carregar(); }} /></div>;
   if (estado === 'nao_encontrada') return <div className="gal"><Aviso titulo="Galeria não encontrada" texto="Confira se o link está completo. Se ele veio de uma mensagem, tente abrir de novo ou fale comigo." /></div>;
@@ -550,7 +581,7 @@ export const Galeria: React.FC = () => {
     <div className="gal">
       {etapa === 'abertura' && <Abertura capa={capa} onFim={() => irPara('escolha')} />}
       {etapa !== 'abertura' && etapa !== 'despedida' && etapa !== 'confirmado' && <Topo etapa={etapa} irPara={irPara} />}
-      {etapa === 'escolha' && <Escolha escolhidas={escolhidas} alternar={alternar} onContinuar={() => irPara('produtos')} />}
+      {etapa === 'escolha' && <Escolha escolhidas={escolhidas} alternar={alternar} marcarTodas={marcarTodas} onContinuar={() => irPara('produtos')} />}
       {etapa === 'produtos' && (
         <Produtos destaque={destaque} escolhidas={fotosEscolhidas} todas={FOTOS} cliente={g.cliente} carrinho={carrinho} setCarrinho={setCarrinho} onContinuar={() => irPara('pedido')} />
       )}

@@ -324,14 +324,12 @@ const marcaDagua = () => (ladrilhoDaMarca ??= fetch('/marca-dagua.png').then((r)
 
 /** Prévia da seleção: reduzida (1100 px) e com a marca d'água gravada. O original nunca vai para a galeria do cliente. */
 const previaMarcada = async (arquivo: File) => {
-  const [img, marca] = await Promise.all([createImageBitmap(arquivo), marcaDagua()]);
+  const img = await createImageBitmap(arquivo);
   const escala = Math.min(1, 1100 / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.round(img.width * escala); c.height = Math.round(img.height * escala);
   const ctx = c.getContext('2d')!;
   ctx.drawImage(img, 0, 0, c.width, c.height);
-  ctx.fillStyle = ctx.createPattern(marca, 'repeat')!;
-  ctx.fillRect(0, 0, c.width, c.height);
   return new Promise<Blob>((r, falha) => c.toBlob((b) => (b ? r(b) : falha(new Error(`Não consegui preparar ${arquivo.name}.`))), 'image/jpeg', 0.8));
 };
 
