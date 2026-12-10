@@ -270,10 +270,12 @@ export default async function handler(req: any, res: any) {
   const nomeLimpo = (typeof nome === "string" ? nome : "").trim().slice(0, 80);
   const emailLimpo = email.toLowerCase().trim();
 
-  // Todo cadastro entra na lista #7 (dispara a Sequência Newsletter). Quem baixa o e-book também entra na lista #3,
-  // que dispara a automação "Welcome message" ("Seu e-book chegou").
-  // Lista de espera do Retratos que Vendem: lista #7 e lista #10 (dispara a confirmação da aula gratuita).
-  const listIds = origem === "ebook" ? [7, 3] : origem === "lista-rqv" ? [7, 10] : [7];
+  // A newsletter (lista #7, dispara a Sequência Newsletter) é para quem quer ser fotografado.
+  // Público de fotografia fica fora dela:
+  // - e-book: só a lista #3, que dispara a automação "Welcome message" ("Seu e-book chegou");
+  // - lista de espera do Retratos que Vendem: só a lista #10 (dispara a confirmação da aula gratuita).
+  // Os demais cadastros (quiz, site) entram na lista #7.
+  const listIds = origem === "ebook" ? [3] : origem === "lista-rqv" ? [10] : [7];
 
   try {
     const resp = await fetch("https://api.brevo.com/v3/contacts", {
