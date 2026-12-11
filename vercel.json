@@ -20,6 +20,7 @@
                       { "source": "/metodo-frois/(.*)", "destination": "/metodo-frois/$1" },
                       { "source": "/retratos-que-vendem", "destination": "/retratos-que-vendem.html" },
                       { "source": "/retratos-da-virada", "destination": "/retratos-da-virada.html" },
+                      { "source": "/livro", "destination": "/livro.html" },
                       { "source": "/aula-gratuita", "destination": "/aula-gratuita.html" },
                       { "source": "/politica-de-privacidade", "destination": "/politica-de-privacidade.html" },
                       { "source": "/termos-de-uso", "destination": "/termos-de-uso.html" },
