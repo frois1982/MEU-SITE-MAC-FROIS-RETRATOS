@@ -1,5 +1,32 @@
 [
   {
+    "id": "POST-EQP01",
+    "slug": "como-padronizar-as-fotos-da-equipe-no-site-da-empresa",
+    "title": "Como padronizar as fotos da equipe no site da empresa",
+    "date": "14/12/2026",
+    "imageUrl": "/equipe/capa-padronizar-fotos-equipe.jpg",
+    "keyword": "fotos de equipe padronizadas",
+    "excerpt": "O que faz as fotos de uma equipe parecerem de um time só: luz, fundo, enquadramento, figurino e um dia de sessão bem organizado."
+  },
+  {
+    "id": "POST-EQP02",
+    "slug": "fotos-de-socios-para-escritorio-de-advocacia-estudio-ou-escritorio",
+    "title": "Fotos de sócios para escritório de advocacia: estúdio ou escritório?",
+    "date": "14/12/2026",
+    "imageUrl": "/equipe/capa-socios-retrato.jpg",
+    "keyword": "fotos de sócios escritório de advocacia",
+    "excerpt": "Quando vale fotografar os sócios no estúdio e quando vale fotografar no próprio escritório, e como manter o padrão da banca."
+  },
+  {
+    "id": "POST-EQP03",
+    "slug": "como-posar-para-foto-profissional-quando-voce-trava-na-camera",
+    "title": "Como posar para foto profissional quando você trava na câmera",
+    "date": "14/12/2026",
+    "imageUrl": "/equipe/capa-nao-sei-posar.jpg",
+    "keyword": "como posar para foto profissional",
+    "excerpt": "Por que tanta gente trava diante da câmera e o que muda quando a sessão é dirigida: postura, mãos, olhar e expressão, sem pose pronta."
+  },
+  {
     "id": "POST-LTWYL",
     "slug": "como-a-iluminacao-influencia-sua-imagem-profissional",
     "title": "Como a iluminação influencia sua imagem profissional",

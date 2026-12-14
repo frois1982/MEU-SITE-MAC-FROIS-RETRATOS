@@ -59,6 +59,7 @@ const Navbar: React.FC = () => {
       { name: 'Corporativo', path: '/fotografo-corporativo-florianopolis' },
       { name: 'Família', path: '/ensaio-de-familia-florianopolis' },
       { name: 'Casal', path: '/ensaio-de-casal-florianopolis' },
+      { name: 'Equipe e sócios', path: '/fotos-de-equipe-florianopolis' },
     ] },
     { name: 'Serviços', path: '/servicos' },
     { name: 'Produtos', path: '/produtos' },
@@ -171,6 +172,9 @@ const Footer: React.FC = () => {
               </li>
               <li>
                 <Link to="/fotografo-corporativo-florianopolis" className="hover:text-gold-500 transition-colors underline underline-offset-4 decoration-zinc-700">FOTÓGRAFO CORPORATIVO EM FLORIANÓPOLIS</Link>
+              </li>
+              <li>
+                <Link to="/fotos-de-equipe-florianopolis" className="hover:text-gold-500 transition-colors underline underline-offset-4 decoration-zinc-700">FOTOS DE EQUIPE E SÓCIOS</Link>
               </li>
               <li>
                 <Link to="/ensaio-de-familia-florianopolis" className="hover:text-gold-500 transition-colors underline underline-offset-4 decoration-zinc-700">ENSAIO DE FAMÍLIA EM FLORIANÓPOLIS</Link>

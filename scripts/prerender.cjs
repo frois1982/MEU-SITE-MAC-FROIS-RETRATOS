@@ -210,6 +210,7 @@ for (const arq of fs.readdirSync(DIR_LP).filter((f) => f.endsWith('.json'))) {
     if (!fs.existsSync(arq)) { console.warn(`AVISO: ${m.slug}.json não existe`); continue; }
     const p = JSON.parse(fs.readFileSync(arq, 'utf-8'));
     const url = `${BASE}/blog/${p.slug}`;
+    const imagem = p.imageUrl && p.imageUrl.startsWith('/') ? BASE + p.imageUrl : p.imageUrl;
     const rico = isRich(p.content);
     // posts antigos (texto puro) seguem exatamente como antes; só o modo rico remove a marcação
     // Posts no formato rico: a primeira linha do conteúdo é o resumo escrito para ser a meta description.
@@ -219,7 +220,7 @@ for (const arq of fs.readdirSync(DIR_LP).filter((f) => f.endsWith('.json'))) {
       : descricaoPost(p, rico ? plainText : (t) => t);
     const blogPosting = {
       '@context': 'https://schema.org', '@type': 'BlogPosting',
-      headline: p.title, description: desc, image: p.imageUrl,
+      headline: p.title, description: desc, image: imagem,
       datePublished: isoData(p.date), dateModified: isoData(p.date),
       mainEntityOfPage: url,
       author: { '@type': 'Person', name: 'Mac Frois', url: BASE },
@@ -236,7 +237,7 @@ for (const arq of fs.readdirSync(DIR_LP).filter((f) => f.endsWith('.json'))) {
     const corpo = rico
       ? `<article><h1>${esc(p.title)}</h1><p>${esc(p.date)}</p>${blocksToHtml(parseBlocks(p.content))}${faqHtml}</article>`
       : `<article><h1>${esc(p.title)}</h1><p>${esc(p.date)}</p><div style="white-space:pre-wrap">${esc(p.content)}</div></article>`;
-    gravar(`/blog/${p.slug}`, aplicar(base, { title: tituloSeo(p.slug, p.title, TITULOS), desc, url, image: p.imageUrl, type: 'article', jsonld, corpo }));
+    gravar(`/blog/${p.slug}`, aplicar(base, { title: tituloSeo(p.slug, p.title, TITULOS), desc, url, image: imagem, type: 'article', jsonld, corpo }));
     n++;
   }
   console.log(`Prerender: ${n} páginas geradas em dist/`);
