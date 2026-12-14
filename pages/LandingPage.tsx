@@ -158,8 +158,8 @@ export const LandingPage: React.FC<{ page: PaginaData }> = ({ page }) => {
         <p className={`${c.accent} text-xs tracking-[0.4em] uppercase mb-3`}>Quem fotografa</p>
         <h2 className="text-2xl md:text-3xl font-serif mb-5">Um olhar que aprendeu a ler pessoas</h2>
         <p className={`${c.muted} text-sm md:text-base leading-relaxed`}>
-          Sou Mac Frois, retratista em Florianópolis há mais de 10 anos. Antes disso, foram quase 20 anos em atendimento de
-          emergência, e foi ali que aprendi a perceber as pessoas antes de ouvir palavras. Levo esse cuidado para a sessão:
+          Sou Mac Frois, retratista em Florianópolis há mais de 10 anos. Antes disso, foram mais de 20 anos na área da
+          saúde, e foi ali que aprendi a perceber as pessoas antes de ouvir palavras. Levo esse cuidado para a sessão:
           ambiente calmo, direção leve e cada um aparecendo como é.
         </p>
         <div className="flex flex-wrap gap-x-6 gap-y-2 justify-center mt-6">
