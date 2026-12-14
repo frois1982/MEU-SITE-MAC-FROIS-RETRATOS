@@ -1,6 +1,6 @@
 {
   "title": "Fotógrafo de Família e Ensaio de Família em Florianópolis",
-  "description": "Fotógrafo de família em Florianópolis: ensaio no estúdio ou nas praias. Pacotes Momento, Memória e Legado, com quadros e álbuns. A partir de R$ 990.",
+  "description": "Fotógrafo de família em Florianópolis: ensaio no estúdio do Estreito ou na praia, com quadros e álbuns para a parede. Nota 5,0 no Google. A partir de R$ 990.",
   "h1": "Fotógrafo de família em Florianópolis: ensaio no estúdio ou na praia",
   "intro": "Sou Mac Frois, fotógrafo de família em Florianópolis. O ensaio de família que eu faço tem direção leve, luz natural ou de estúdio e entrega pensada para ir além do arquivo digital: quadros, álbuns e uma história que continua ao longo dos anos.",
   "packages": [
@@ -123,6 +123,26 @@
     {
       "q": "Como funciona o pagamento?",
       "a": "A data é reservada com um sinal de 30% do valor. O restante é pago no cartão de crédito, em até 6x nos pacotes Momento e Memória e em até 12x no Legado e no Além do Tempo, com a cobrança feita antes da sessão (não há pagamento no dia). Todo projeto é formalizado com contrato e nota fiscal."
+    },
+    {
+      "q": "Em quanto tempo recebo as fotos do ensaio de família?",
+      "a": "A galeria digital com as fotos tratadas fica pronta em até 15 dias corridos depois da sessão. Quadros e álbuns ficam prontos cerca de 30 a 45 dias depois da aprovação das fotos."
+    },
+    {
+      "q": "Posso fazer o ensaio com os avós e a família toda?",
+      "a": "Sim, ensaios com três gerações, avós, pais e netos, são bem-vindos. Conte quantas pessoas vão participar para que eu planeje o tempo da sessão, o local e as combinações de foto."
+    },
+    {
+      "q": "E se a criança chorar ou não quiser tirar foto?",
+      "a": "Faz parte. A sessão segue o ritmo das crianças, com pausas e brincadeira, sem pose forçada. Muitas vezes as fotos mais espontâneas saem justamente desses momentos."
+    },
+    {
+      "q": "O ensaio de família inclui fotos impressas?",
+      "a": "Depende do pacote. O Momento entrega as fotos digitais. O Memória inclui álbum com 30 fotos impressas e um quadro 60×90 cm. O Legado inclui álbum premium e quadros para a parede."
+    },
+    {
+      "q": "Você fotografa famílias em São José, Palhoça e Biguaçu?",
+      "a": "Sim. O deslocamento está incluso até 100 km da Grande Florianópolis. O estúdio fica no Estreito, em Florianópolis."
     }
   ],
   "secoes": [
@@ -141,6 +161,19 @@
       ]
     },
     {
+      "h2": "Ensaio de família com bebê e crianças pequenas",
+      "paragrafos": [
+        "Com bebês e crianças pequenas, o ensaio segue o ritmo delas. Há pausa para mamar, trocar a fralda e brincar, e as melhores fotos costumam surgir nesses intervalos, quando ninguém está posando. Não existe problema se a criança chorar ou não quiser colaborar no começo: a sessão se adapta.",
+        "O estúdio do Estreito é a opção mais confortável para recém-nascidos e crianças de colo, porque não tem vento, sol forte nem areia. Para crianças que já correm, a praia ou um parque dão espaço para brincar e deixam as fotos com mais movimento."
+      ],
+      "links": [
+        {
+          "to": "/blog/ensaio-de-familia-com-bebe-e-criancas-pequenas",
+          "label": "Ensaio de família com bebê: como se preparar"
+        }
+      ]
+    },
+    {
       "h2": "Quando fazer o ensaio de família",
       "paragrafos": [
         "Não existe data certa, mas algumas fases pedem registro: o bebê nos primeiros meses, o aniversário de um ano, a chegada de um novo membro, o reencontro com os avós, uma formatura, a virada do ano ou simplesmente um período em que todos estão bem e juntos."
@@ -150,6 +183,20 @@
         "Famílias com adolescentes, que logo estarão de saída",
         "Três gerações juntas, com avós, pais e netos",
         "Quem quer um quadro de família de verdade para a sala"
+      ]
+    },
+    {
+      "h2": "Do ensaio para a parede: quadros e álbuns",
+      "paragrafos": [
+        "A maior parte das fotos de família fica esquecida no celular. Por isso os pacotes Memória e Legado incluem a parte impressa: álbum fotográfico e quadros em caixa com vidro, com impressão de qualidade fotográfica, prontos para pendurar.",
+        "Os tamanhos dos quadros são pensados para a parede da sua casa. Se o ambiente pedir uma medida maior, o quadro é orçado à parte, e a instalação na sua casa é um serviço opcional."
+      ]
+    },
+    {
+      "h2": "Prazos de entrega das fotos de família",
+      "paragrafos": [
+        "A galeria digital com as fotos tratadas fica pronta em até 15 dias corridos depois da sessão. Quadros e álbuns levam cerca de 30 a 45 dias depois que você aprova as fotos escolhidas, porque passam por impressão e montagem.",
+        "Se o ensaio tem uma data importante pela frente, como um aniversário ou o Natal, vale combinar o prazo no primeiro contato."
       ]
     },
     {
@@ -166,6 +213,12 @@
           "to": "/blog/melhores-praias-de-florianopolis-para-ensaio-de-familia",
           "label": "As melhores praias para o ensaio"
         }
+      ]
+    },
+    {
+      "h2": "Ensaio de família em Florianópolis, São José e Palhoça",
+      "paragrafos": [
+        "Fotografo famílias de toda a Grande Florianópolis: na Ilha, no Continente, em São José, Palhoça e Biguaçu. O deslocamento está incluso até 100 km da Grande Florianópolis, o que cobre praias como a Guarda do Embaú e a Praia do Maço, em Palhoça. Em sessões externas, se chover, a data é remarcada sem custo."
       ]
     },
     {

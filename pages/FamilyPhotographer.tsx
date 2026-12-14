@@ -225,8 +225,8 @@ export const FamilyPhotographer: React.FC = () => {
         <p className={`${C.terra} text-xs tracking-[0.4em] uppercase mb-3`}>Quem fotografa</p>
         <h2 className="text-2xl md:text-3xl font-serif mb-6">Um olhar que aprendeu a ler pessoas</h2>
         <p className="text-[#6B5648] text-sm md:text-base leading-relaxed">
-          Sou Mac Frois, retratista em Florianópolis há mais de 10 anos. Antes disso, foram quase 20 anos como enfermeiro em
-          atendimentos de emergência, e foi ali que aprendi a perceber as pessoas antes de ouvir palavras. Levo esse cuidado
+          Sou Mac Frois, retratista em Florianópolis há mais de 10 anos. Antes disso, foram mais de 20 anos na área da saúde,
+          e foi ali que aprendi a perceber as pessoas antes de ouvir palavras. Levo esse cuidado
           para o ensaio de família: um ambiente calmo, sem pose forçada, em que cada um aparece como é.
           Conheça também o meu trabalho de <Link to="/fotografo-corporativo-florianopolis" className={`${C.terra} underline underline-offset-4`}>fotografia corporativa</Link>.
         </p>

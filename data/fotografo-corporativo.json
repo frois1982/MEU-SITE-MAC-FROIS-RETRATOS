@@ -1,8 +1,8 @@
 {
-  "title": "Fotógrafo Corporativo em Florianópolis | Mac Frois",
-  "description": "Retratos corporativos e fotografia de autoridade em Florianópolis. Estúdio no Estreito, direção de pose e Método Frois. Pacotes a partir de R$ 890.",
+  "title": "Fotógrafo Corporativo em Florianópolis | Retratos Executivos",
+  "description": "Retratos corporativos e foto para LinkedIn em Florianópolis, no estúdio do Estreito ou na sua empresa. Direção de pose, nota 5,0 no Google. A partir de R$ 890.",
   "h1": "Fotógrafo corporativo em Florianópolis",
-  "intro": "Retratos que posicionam executivos, advogados, médicos, empresários e mentores como referência no que fazem. Sessão dirigida, no estúdio ou no seu local de trabalho, com orientação de figurino e entrega em alta resolução.",
+  "intro": "Retratos que posicionam executivos, advogados, médicos, empresários e mentores como referência no que fazem. Sessão dirigida, no estúdio do Estreito ou no seu local de trabalho, com orientação de figurino e entrega em alta resolução. Atendo Florianópolis e toda a Grande Florianópolis, incluindo São José, Palhoça e Biguaçu.",
   "pacotes": [
     {
       "nome": "Presença",
@@ -62,6 +62,22 @@
     {
       "q": "Como funciona o pagamento?",
       "a": "O pagamento pode ser feito por Pix, cartão de crédito em até 12x ou transferência bancária. Todo projeto é formalizado com contrato e nota fiscal."
+    },
+    {
+      "q": "Preciso saber posar para fazer um retrato corporativo?",
+      "a": "Não. Quase todo mundo chega com receio de não ser fotogênico. Durante a sessão eu dirijo postura, ângulo do rosto, mãos e expressão, e conduzo a conversa para que você relaxe. O objetivo é uma expressão natural, que se pareça com você num bom dia de trabalho."
+    },
+    {
+      "q": "Vocês fotografam a equipe inteira da empresa?",
+      "a": "Sim. Há pacotes de fotos de equipe e sócios, no estúdio ou na empresa, com luz e enquadramento padronizados para todos. Os pacotes de equipe começam a partir de R$ 750 por pessoa. Os detalhes estão na página de fotos corporativas de equipe."
+    },
+    {
+      "q": "Você atende em São José, Palhoça e Biguaçu?",
+      "a": "Sim. O estúdio fica no Estreito, em Florianópolis, e atendo profissionais e empresas de toda a Grande Florianópolis, no estúdio ou no local de trabalho do cliente."
+    },
+    {
+      "q": "Qual a diferença entre um retrato corporativo e um projeto de posicionamento de imagem?",
+      "a": "O retrato corporativo resolve a necessidade de boas fotos profissionais em uma sessão. Os Projetos Estratégicos de Imagem (Da Vinci e Michelangelo) são acompanhamentos mais longos, com dossiê de imagem, encontros de planejamento, definição de arquétipos e sessões maiores. O investimento desses projetos é sob consulta."
     }
   ],
   "secoes": [
@@ -73,10 +89,44 @@
       ]
     },
     {
-      "h2": "Onde fazemos a sessão de fotografia corporativa",
+      "h2": "O que é fotografia corporativa e o que você recebe",
       "paragrafos": [
-        "A sessão acontece no estúdio, no bairro Estreito, em Florianópolis, com iluminação controlada e fundo pensado para o seu perfil. Se fizer mais sentido para a sua imagem, vou até o seu escritório, consultório ou outro ambiente de trabalho em Florianópolis e região.",
+        "Fotografia corporativa é o retrato feito para representar um profissional ou uma empresa: a foto do perfil do LinkedIn, da página \"sobre\" do site, do Google, da assinatura de e-mail, da palestra e da imprensa. Também é chamada de retrato executivo, foto institucional ou headshot.",
+        "A diferença para uma foto comum está no controle de cada detalhe. A luz é construída para o seu rosto, a lente e a distância preservam as suas proporções reais, o fundo não compete com você e a pose é dirigida para que a expressão saia natural. O resultado é uma imagem que transmite confiança para quem ainda não conhece o seu trabalho.",
+        "Nos pacotes de retrato corporativo, a sessão dura de 1 a 3 horas e você recebe de 10 a 40 fotos tratadas, conforme o pacote, em alta resolução e em versão otimizada para a web, numa galeria digital."
+      ]
+    },
+    {
+      "h2": "Foto profissional para LinkedIn em Florianópolis",
+      "paragrafos": [
+        "No LinkedIn, a foto aparece antes do seu nome e do seu cargo. Recrutadores, clientes e parceiros decidem em poucos segundos se vão abrir o seu perfil, e uma foto escura, cortada de um evento ou tirada com o celular passa uma impressão que não corresponde ao profissional que você é.",
+        "No retrato para LinkedIn eu trabalho o enquadramento do rosto e dos ombros, um fundo limpo e uma expressão acessível, sem rigidez. A mesma sessão gera variações para a capa do perfil, para o site e para apresentações, mantendo a mesma identidade visual em todos os canais."
+      ],
+      "links": [
+        {
+          "href": "/blog/headshot-para-linkedin-como-uma-foto-transforma-seu-perfil",
+          "label": "Headshot para LinkedIn: como uma foto transforma seu perfil"
+        },
+        {
+          "href": "/blog/quando-e-hora-de-trocar-sua-foto-de-perfil-profissional",
+          "label": "Quando é hora de trocar sua foto de perfil profissional"
+        }
+      ]
+    },
+    {
+      "h2": "Onde fazemos a sessão: estúdio no Estreito ou na sua empresa",
+      "paragrafos": [
+        "O estúdio fica na R. Fúlvio Aducci, 757, sala 201, no Estreito, parte continental de Florianópolis. Ali a luz e o fundo são controlados, o que garante uma imagem limpa e consistente, boa para quem precisa de uma foto de perfil impecável ou quer repetir o mesmo padrão no futuro.",
+        "Se fizer mais sentido para a sua imagem, vou até o seu escritório, consultório, sala de reunião ou outro ambiente de trabalho em Florianópolis e na Grande Florianópolis. A locação traz contexto: o advogado na biblioteca do escritório, a médica no consultório, o empresário no espaço da empresa.",
         "Em qualquer um dos casos você é dirigido do começo ao fim: postura, expressão, mãos e olhar. Você não precisa saber posar, e é essa condução que deixa o resultado natural."
+      ]
+    },
+    {
+      "h2": "Como é a sessão, do primeiro contato à entrega",
+      "paragrafos": [
+        "Tudo começa com uma conversa, pelo WhatsApp ou pessoalmente. Você me conta a sua área, o seu público e onde as fotos vão ser usadas. Com isso eu indico o formato mais adequado e o local da sessão.",
+        "Antes do dia, você recebe orientações de figurino e de estratégia de imagem de acordo com a sua profissão. Não é preciso decidir sozinho o que vestir. Se tiver dúvida entre duas roupas, leve as duas.",
+        "Na sessão, eu ajusto a luz e conduzo a pose e a expressão. Depois, faço a escolha das melhores fotos e o tratamento de cor, luz e acabamento, sem transformar você em outra pessoa. As fotos chegam numa galeria digital, prontas para publicar."
       ]
     },
     {
@@ -94,15 +144,32 @@
       ]
     },
     {
-      "h2": "Fotografia corporativa para a sua profissão",
+      "h2": "Por que fotografar com Mac Frois",
       "paragrafos": [
-        "Cada área tem códigos e regras próprias de imagem. Por isso a orientação de figurino e de estratégia muda conforme a sua atuação."
+        "Sou retratista em Florianópolis há mais de 10 anos. Antes da fotografia, foram mais de 20 anos na área da saúde, onde aprendi a ler pessoas antes de ouvir palavras. Esse olhar é o que faz o cliente relaxar na frente da câmera e o que torna o retrato parecido com quem ele é de verdade.",
+        "O trabalho segue o Método Frois, que une os 12 arquétipos de marca de Carol S. Pearson, direção comportamental e fotografia estratégica. Antes de fotografar, eu entendo o que a sua imagem precisa comunicar: segurança, proximidade, rigor técnico ou liderança.",
+        "O perfil do estúdio no Google tem nota 5,0, com avaliações de clientes atendidos. Todo projeto é formalizado com contrato e nota fiscal, o que facilita quando o investimento é feito pela sua empresa."
+      ]
+    },
+    {
+      "h2": "Fotos corporativas para equipes e sócios",
+      "paragrafos": [
+        "Além do retrato individual, fotografo equipes inteiras, escritórios de advocacia, clínicas e empresas que precisam de fotos padronizadas para o site, o LinkedIn e materiais institucionais. A sessão pode ser no estúdio ou na própria empresa, com a mesma luz e o mesmo enquadramento para todos.",
+        "Os pacotes de equipe começam a partir de R$ 750 por pessoa, e os sócios e a diretoria podem ter uma sessão própria, mais completa."
       ],
       "links": [
         {
           "href": "/fotos-de-equipe-florianopolis",
           "label": "Fotos corporativas de equipe e sócios em Florianópolis"
-        },
+        }
+      ]
+    },
+    {
+      "h2": "Fotografia corporativa para a sua profissão",
+      "paragrafos": [
+        "Cada área tem códigos e regras próprias de imagem. Por isso a orientação de figurino e de estratégia muda conforme a sua atuação."
+      ],
+      "links": [
         {
           "href": "/fotografo-para-advogados-florianopolis",
           "label": "Fotógrafo para advogados em Florianópolis"
@@ -114,7 +181,17 @@
         {
           "href": "/blog/headshot-para-linkedin-como-uma-foto-transforma-seu-perfil",
           "label": "Headshot para LinkedIn: como uma foto transforma seu perfil"
+        },
+        {
+          "href": "/blog/por-que-corretores-de-imoveis-precisam-de-fotos-profissionais",
+          "label": "Fotos profissionais para corretores de imóveis"
         }
+      ]
+    },
+    {
+      "h2": "Atendimento em Florianópolis e na Grande Florianópolis",
+      "paragrafos": [
+        "Atendo profissionais e empresas de toda a Ilha e do Continente, e também de São José, Palhoça e Biguaçu. Quem trabalha no Centro, na Trindade, em Coqueiros ou no Estreito chega ao estúdio com facilidade, e para quem prefere ser fotografado no próprio local de trabalho, eu vou até a empresa."
       ]
     },
     {

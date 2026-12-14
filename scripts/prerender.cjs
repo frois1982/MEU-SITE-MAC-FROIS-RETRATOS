@@ -137,8 +137,17 @@ for (const p of PAGINAS) {
       '<a href="/ensaio-de-familia-florianopolis">Ensaio de família em Florianópolis</a> · <a href="/blog">Blog</a> · <a href="/contato">Contato</a></nav></section></main></main></div>';
   }
   if (p.lp) {
-    extra.jsonld = { '@context': 'https://schema.org', '@type': 'FAQPage',
-      mainEntity: LP.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) };
+    extra.jsonld = { '@context': 'https://schema.org', '@graph': [
+      { '@type': 'FAQPage', mainEntity: LP.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) },
+      { '@type': 'Service', name: 'Fotografia corporativa em Florianópolis', serviceType: 'Fotografia corporativa e retrato executivo',
+        description: LP.description, url: BASE + '/fotografo-corporativo-florianopolis', provider: { '@id': BASE + '/#negocio' },
+        areaServed: ['Florianópolis', 'São José', 'Palhoça', 'Biguaçu'].map((n) => ({ '@type': 'City', name: n })),
+        hasOfferCatalog: { '@type': 'OfferCatalog', name: 'Pacotes de fotografia corporativa',
+          itemListElement: LP.pacotes.map((k) => {
+            const m = /R\$\s*([\d.]+)/.exec(k.rotulo);  // preço só quando divulgado; os demais são sob consulta
+            return { '@type': 'Offer', ...(m ? { priceCurrency: 'BRL', price: m[1].replace('.', '') } : {}), itemOffered: { '@type': 'Service', name: `Retrato corporativo ${k.nome}` } };
+          }) } },
+    ] };
     extra.corpo = `<main><h1>${esc(LP.h1)}</h1><p>${esc(LP.intro)}</p>` +
       LP.secoes.map((x) => `<h2>${esc(x.h2)}</h2>${x.paragrafos.map((t) => `<p>${esc(t)}</p>`).join('')}${x.lista ? `<ul>${x.lista.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}${x.links ? `<ul>${x.links.map((l) => `<li><a href="${l.href}">${esc(l.label)}</a></li>`).join('')}</ul>` : ''}`).join('') +
       `<h2>Pacotes de fotografia corporativa</h2>` +
