@@ -76,8 +76,8 @@
  "pacotesSub": "O valor é por pessoa e cai conforme o tamanho da equipe. A foto do grupo está incluída em todas as faixas.",
  "pacotes": [
   {
-   "nome": "Equipe até 5 pessoas",
-   "frase": "Para escritórios e times pequenos.",
+   "nome": "Essencial",
+   "frase": "Equipes de até 5 pessoas.",
    "preco": 750,
    "rotulo": "R$ 750 por pessoa",
    "destaque": false,
@@ -89,8 +89,8 @@
    ]
   },
   {
-   "nome": "Equipe de 6 a 10 pessoas",
-   "frase": "O formato mais pedido pelas empresas.",
+   "nome": "Profissional",
+   "frase": "Equipes de 6 a 10 pessoas.",
    "preco": 650,
    "rotulo": "R$ 650 por pessoa",
    "destaque": true,
@@ -102,8 +102,8 @@
    ]
   },
   {
-   "nome": "Equipes maiores",
-   "frase": "A partir da 11ª pessoa.",
+   "nome": "Corporativo",
+   "frase": "Equipes com mais de 10 pessoas.",
    "preco": 550,
    "rotulo": "R$ 550 por pessoa a mais",
    "destaque": false,
