@@ -241,6 +241,12 @@ export const Contact: React.FC = () => {
                     <option value="Corporativo — Pacote Autoridade">Corporativo — Pacote Autoridade</option>
                     <option value="Corporativo — Pacote Liderança">Corporativo — Pacote Liderança</option>
                   </optgroup>
+                  <optgroup label="Fotos de equipe e sócios">
+                    <option value="Equipe — Pacote Essencial (até 5 pessoas)">Equipe — Pacote Essencial (até 5 pessoas)</option>
+                    <option value="Equipe — Pacote Profissional (6 a 10 pessoas)">Equipe — Pacote Profissional (6 a 10 pessoas)</option>
+                    <option value="Equipe — Pacote Corporativo (mais de 10 pessoas)">Equipe — Pacote Corporativo (mais de 10 pessoas)</option>
+                    <option value="Equipe — Sessão de sócios e CEO">Equipe — Sessão de sócios e CEO</option>
+                  </optgroup>
                   <optgroup label="Ensaio de família">
                     <option value="Família — Pacote Momento">Família — Pacote Momento</option>
                     <option value="Família — Pacote Memória">Família — Pacote Memória</option>

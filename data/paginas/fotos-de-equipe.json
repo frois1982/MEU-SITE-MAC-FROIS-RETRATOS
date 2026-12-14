@@ -2,19 +2,39 @@
  "rota": "/fotos-de-equipe-florianopolis",
  "tema": "dark",
  "title": "Fotos corporativas de equipe em Florianópolis | Mac Frois",
- "description": "Fotos de equipe e sócios em Florianópolis, no estúdio ou na sua empresa. Mesmo padrão para todos, com valor por pessoa conforme o tamanho da equipe.",
+ "description": "Fotos de equipe e sócios em Florianópolis, no estúdio ou na sua empresa. Mesmo padrão para todos, a partir de R$ 750 por pessoa. Mac Frois.",
  "kicker": "Estúdio Frois · Estreito, Florianópolis — SC",
  "h1": "Fotos corporativas de equipe e sócios em Florianópolis",
  "intro": "Retratos padronizados para toda a equipe: a mesma luz, o mesmo fundo e o mesmo acabamento em cada pessoa, para o site, o LinkedIn e as apresentações da empresa. Fotografo no estúdio, no Estreito, ou levo a estrutura até a sua empresa na Grande Florianópolis. Cada pessoa é dirigida do começo ao fim, inclusive quem não gosta de câmera.",
  "whatsapp": "as fotos de equipe e sócios",
  "pagina": "fotos de equipe",
  "galeria": [
-  { "src": "/equipe/foto-de-equipe-no-local-evento-empresarial-florianopolis.webp", "larga": true, "alt": "Foto de equipe no local: grupo de cerca de 25 mulheres de roupas coloridas, todas olhando para a câmera, em espaço de eventos em Florianópolis" },
-  { "src": "/equipe/equipe-feminina-retrato-estudio-poltrona-couro.webp", "alt": "Retrato de equipe no estúdio: a líder de vestido vinho sentada em poltrona de couro, com a equipe em pé atrás dela" },
-  { "src": "/equipe/socias-retrato-poltrona-estudio-florianopolis.webp", "alt": "Retrato de três sócias no estúdio em Florianópolis, a líder sentada em poltrona de couro e as outras duas apoiadas nos braços da poltrona" },
-  { "src": "/equipe/trio-equipe-sorrindo-estudio-florianopolis.webp", "alt": "Três mulheres da mesma equipe sorrindo juntas em retrato de estúdio com fundo texturizado" },
-  { "src": "/equipe/retrato-espontaneo-evento-corporativo.webp", "alt": "Profissional sorrindo durante conversa em evento corporativo, fotografada no local" },
-  { "src": "/equipe/foto-de-equipe-no-local-nucleo-de-corretoras.webp", "larga": true, "alt": "Foto de equipe feita no local do cliente: grupo de corretores de seguros reunido diante de um telão, em evento empresarial" }
+  {
+   "src": "/equipe/foto-de-equipe-no-local-evento-empresarial-florianopolis.webp",
+   "larga": true,
+   "alt": "Foto de equipe no local: grupo de cerca de 25 mulheres de roupas coloridas, todas olhando para a câmera, em espaço de eventos em Florianópolis"
+  },
+  {
+   "src": "/equipe/equipe-feminina-retrato-estudio-poltrona-couro.webp",
+   "alt": "Retrato de equipe no estúdio: a líder de vestido vinho sentada em poltrona de couro, com a equipe em pé atrás dela"
+  },
+  {
+   "src": "/equipe/socias-retrato-poltrona-estudio-florianopolis.webp",
+   "alt": "Retrato de três sócias no estúdio em Florianópolis, a líder sentada em poltrona de couro e as outras duas apoiadas nos braços da poltrona"
+  },
+  {
+   "src": "/equipe/trio-equipe-sorrindo-estudio-florianopolis.webp",
+   "alt": "Três mulheres da mesma equipe sorrindo juntas em retrato de estúdio com fundo texturizado"
+  },
+  {
+   "src": "/equipe/retrato-espontaneo-evento-corporativo.webp",
+   "alt": "Profissional sorrindo durante conversa em evento corporativo, fotografada no local"
+  },
+  {
+   "src": "/equipe/foto-de-equipe-no-local-nucleo-de-corretoras.webp",
+   "larga": true,
+   "alt": "Foto de equipe feita no local do cliente: grupo de corretores de seguros reunido diante de um telão, em evento empresarial"
+  }
  ],
  "galeriaLegenda": "Retratos de equipe feitos no Estúdio Frois e no local dos clientes, com autorização de uso.",
  "secoes": [
@@ -68,7 +88,7 @@
     "10 retratos tratados por pessoa, em alta resolução e em versão para web e LinkedIn.",
     "15 retratos tratados para cada sócio ou CEO, em sessão de 1 hora com até 2 figurinos.",
     "10 fotos tratadas da equipe completa.",
-    "Fotos extras, para quem quiser mais imagens na galeria, a R$ 40 cada."
+    "Fotos extras, para quem quiser mais imagens na galeria."
    ]
   }
  ],
@@ -79,7 +99,7 @@
    "nome": "Essencial",
    "frase": "Equipes de até 5 pessoas.",
    "preco": 750,
-   "rotulo": "R$ 750 por pessoa",
+   "rotulo": "A partir de R$ 750 por pessoa",
    "destaque": false,
    "itens": [
     "Mini sessão de 30 minutos por pessoa",
@@ -91,8 +111,8 @@
   {
    "nome": "Profissional",
    "frase": "Equipes de 6 a 10 pessoas.",
-   "preco": 650,
-   "rotulo": "R$ 650 por pessoa",
+   "preco": null,
+   "rotulo": "Sob consulta",
    "destaque": true,
    "itens": [
     "Mini sessão de 30 minutos por pessoa",
@@ -104,33 +124,44 @@
   {
    "nome": "Corporativo",
    "frase": "Equipes com mais de 10 pessoas.",
-   "preco": 550,
-   "rotulo": "R$ 550 por pessoa a mais",
+   "preco": null,
+   "rotulo": "Sob consulta",
    "destaque": false,
    "itens": [
-    "Até 10 pessoas, vale o valor de R$ 650",
-    "Da 11ª pessoa em diante, R$ 550 por pessoa",
-    "Mesma entrega: 30 minutos e 10 retratos por pessoa",
-    "Foto da equipe completa"
+    "Mini sessão de 30 minutos por pessoa",
+    "10 retratos tratados por pessoa",
+    "Foto da equipe completa",
+    "Valor por pessoa menor conforme o tamanho da equipe"
    ]
   }
  ],
  "extras": [
-  "Sócios e CEO: sessão de 1 hora, 15 retratos e até 2 figurinos, por R$ 890 por pessoa.",
-  "Exemplos: 8 pessoas ficam em 8 × R$ 650 = R$ 5.200. 12 pessoas ficam em 10 × R$ 650 + 2 × R$ 550 = R$ 7.600.",
-  "Fotos extras: R$ 40 por imagem.",
-  "Entrada de 50% para reservar a data e saldo antes da sessão, por Pix ou cartão de crédito. Contrato com a empresa e autorização de uso de imagem de cada pessoa fotografada."
+  "Sócios e CEO: sessão de 1 hora, com 15 retratos e até 2 figurinos, sob consulta.",
+  "Quanto maior a equipe, menor o valor por pessoa. O orçamento é feito pelo WhatsApp, conforme o número de pessoas e o local.",
+  "Reserva da data com entrada e saldo antes da sessão, por Pix ou cartão de crédito. Contrato com a empresa e autorização de uso de imagem de cada pessoa fotografada."
  ],
  "links": [
-  { "to": "/fotografo-corporativo-florianopolis", "label": "Retrato corporativo individual" },
-  { "to": "/fotografo-para-advogados-florianopolis", "label": "Foto para advogados" },
-  { "to": "/fotografo-para-medicos-florianopolis", "label": "Foto para médicos" },
-  { "to": "/portfolio", "label": "Portfólio" }
+  {
+   "to": "/fotografo-corporativo-florianopolis",
+   "label": "Retrato corporativo individual"
+  },
+  {
+   "to": "/fotografo-para-advogados-florianopolis",
+   "label": "Foto para advogados"
+  },
+  {
+   "to": "/fotografo-para-medicos-florianopolis",
+   "label": "Foto para médicos"
+  },
+  {
+   "to": "/portfolio",
+   "label": "Portfólio"
+  }
  ],
  "faq": [
   {
    "q": "Quanto custam fotos corporativas de equipe em Florianópolis?",
-   "a": "O valor é por pessoa: R$ 750 por pessoa em equipes de até 5 pessoas e R$ 650 por pessoa em equipes de 6 a 10. Da 11ª pessoa em diante, cada pessoa a mais custa R$ 550. Cada pessoa tem uma mini sessão de 30 minutos e recebe 10 retratos tratados, e a foto da equipe completa está incluída. Sócios e CEO podem ter uma sessão de 1 hora, com 15 retratos, por R$ 890 por pessoa."
+   "a": "As fotos de equipe começam em R$ 750 por pessoa, no pacote Essencial, para equipes de até 5 pessoas. Em equipes maiores o valor por pessoa diminui, e o orçamento é feito pelo WhatsApp conforme o número de pessoas e o local. Cada pessoa tem uma mini sessão de 30 minutos e recebe 10 retratos tratados, e a foto da equipe completa está incluída."
   },
   {
    "q": "Vocês fotografam a equipe na própria empresa?",
@@ -150,11 +181,11 @@
   },
   {
    "q": "Os sócios podem ter fotos diferentes das do resto da equipe?",
-   "a": "Podem. Sócios e CEO têm uma sessão mais completa, de 1 hora, com até 2 figurinos e 15 retratos tratados, por R$ 890 por pessoa. As fotos seguem o mesmo padrão visual da equipe, para a página de sócios e a de equipe conversarem entre si."
+   "a": "Podem. Sócios e CEO têm uma sessão mais completa, de 1 hora, com até 2 figurinos e 15 retratos tratados, com valor sob consulta. As fotos seguem o mesmo padrão visual da equipe, para a página de sócios e a de equipe conversarem entre si."
   },
   {
    "q": "Quantas fotos cada pessoa recebe?",
-   "a": "Cada pessoa da equipe recebe 10 retratos tratados, em alta resolução e em versão para web e LinkedIn. Sócios e CEO recebem 15. A equipe completa recebe mais 10 fotos do grupo. Quem quiser mais imagens pode escolher fotos extras na galeria, a R$ 40 cada."
+   "a": "Cada pessoa da equipe recebe 10 retratos tratados, em alta resolução e em versão para web e LinkedIn. Sócios e CEO recebem 15. A equipe completa recebe mais 10 fotos do grupo. Quem quiser mais imagens pode escolher fotos extras na galeria."
   },
   {
    "q": "Algumas pessoas da equipe não gostam de ser fotografadas. Funciona?",
@@ -166,7 +197,7 @@
   },
   {
    "q": "Como reservar a data e como é o pagamento?",
-   "a": "Pelo WhatsApp (48) 99623-1894. A data é reservada com entrada de 50%, e o saldo é pago antes da sessão, por Pix ou cartão de crédito. O trabalho é formalizado com contrato com a empresa e autorização de uso de imagem de cada pessoa fotografada."
+   "a": "Pelo WhatsApp (48) 99623-1894. A data é reservada com uma entrada, e o saldo é pago antes da sessão, por Pix ou cartão de crédito. O trabalho é formalizado com contrato com a empresa e autorização de uso de imagem de cada pessoa fotografada."
   },
   {
    "q": "As fotos de equipe servem para LinkedIn, crachá e site?",
