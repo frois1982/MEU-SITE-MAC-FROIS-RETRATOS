@@ -172,7 +172,13 @@
         '#cookies-aviso button:hover,#cookies-aviso button:focus-visible{background:#ffffd4;color:#001021;outline:2px solid #fff;outline-offset:2px}' +
         // Rolagem só em tela baixa (celular deitado), para os botões nunca ficarem fora da tela.
         '@media (max-height:420px) and (min-height:200px){#cookies-aviso{max-height:calc(100vh - 24px);overflow-y:auto}}' +
-        '@media (max-width:480px){#cookies-aviso{font-size:14px;padding:14px}#cookies-aviso button{flex:1 1 0}}';
+        '@media (max-width:480px){#cookies-aviso{font-size:14px;padding:14px}#cookies-aviso button{flex:1 1 0}}' +
+        // Celular: aviso compacto (texto curto, mesmo sentido), para não cobrir o botão principal da página.
+        '#cookies-aviso .cookies-curto{display:none}' +
+        '@media (max-width:760px){#cookies-aviso{left:8px;right:8px;bottom:8px;padding:12px 14px;font-size:13px;line-height:1.45}' +
+        '#cookies-aviso .cookies-longo{display:none}#cookies-aviso .cookies-curto{display:inline}' +
+        '#cookies-aviso strong{display:inline;margin:0 4px 0 0;font-size:16px}#cookies-aviso p{margin:0 0 10px}' +
+        '#cookies-aviso button{flex:1 1 0;min-height:40px;padding:8px 12px;font-size:14px}}';
       document.head.appendChild(estilo);
     }
     var estado = '';
@@ -185,8 +191,10 @@
     caixa.setAttribute('aria-label', 'Aviso de cookies');
     caixa.innerHTML =
       '<p><strong>Cookies de medição</strong>' +
-      'Se você aceitar, as páginas de venda usam o Pixel da Meta para medir visitas e cliques e para mostrar anúncios meus ' +
-      'a quem passou por elas. Isso envia dados do seu navegador à Meta. Se recusar, o site funciona do mesmo jeito. ' +
+      '<span class="cookies-longo">Se você aceitar, as páginas de venda usam o Pixel da Meta para medir visitas e cliques e para mostrar anúncios meus ' +
+      'a quem passou por elas. Isso envia dados do seu navegador à Meta. Se recusar, o site funciona do mesmo jeito. </span>' +
+      '<span class="cookies-curto">Se aceitar, uso o Pixel da Meta para medir visitas e mostrar meus anúncios a quem passou por aqui, ' +
+      'o que envia dados do seu navegador à Meta. Se recusar, o site funciona igual. </span>' +
       '<a href="/politica-de-privacidade">Política de Privacidade</a>.' + estado + '</p>' +
       '<div class="cookies-botoes"><button type="button" data-escolha="recusado">Recusar</button>' +
       '<button type="button" data-escolha="aceito">Aceitar</button></div>';
