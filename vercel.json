@@ -3,6 +3,8 @@
           "redirects": [
                       { "source": "/admin", "destination": "/", "permanent": true },
                       { "source": "/ensaio-de-familia-na-praia-florianopolis", "destination": "/ensaio-de-familia-florianopolis#praias", "permanent": true },
+                      { "source": "/retratos-da-virada", "destination": "/fotografo-corporativo-florianopolis", "permanent": false },
+                      { "source": "/retratos-da-virada.html", "destination": "/fotografo-corporativo-florianopolis", "permanent": false },
                       {
                                     "source": "/(.*)",
                                     "has": [{ "type": "host", "value": "macfrois.com.br" }],
@@ -19,7 +21,6 @@
           "rewrites": [
                       { "source": "/metodo-frois/(.*)", "destination": "/metodo-frois/$1" },
                       { "source": "/retratos-que-vendem", "destination": "/retratos-que-vendem.html" },
-                      { "source": "/retratos-da-virada", "destination": "/retratos-da-virada.html" },
                       { "source": "/livro", "destination": "/livro.html" },
                       { "source": "/aula-gratuita", "destination": "/aula-gratuita.html" },
                       { "source": "/politica-de-privacidade", "destination": "/politica-de-privacidade.html" },
